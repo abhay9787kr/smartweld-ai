@@ -1,0 +1,10 @@
+# Frontend-specific overrides
+node_modules/
+dist/
+dist-ssr/
+*.local
+*.tsbuildinfo
+.vite/
+.env
+.env.*
+!.env.example
