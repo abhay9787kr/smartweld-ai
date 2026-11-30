@@ -10,6 +10,7 @@ import {
   LoadingStatePanel,
   ModalDialog,
   PaginationBar,
+  SearchFilterInput,
   SectionPanel,
   formatDateTime,
   statusToneForJoint,
@@ -73,6 +74,7 @@ export function JointManager() {
   const [joints, setJoints] = useState<WeldJoint[]>([]);
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
+  const [search, setSearch] = useState('');
   const [shipFilter, setShipFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<JointStatus | ''>('');
   const [loading, setLoading] = useState(true);
@@ -171,6 +173,20 @@ export function JointManager() {
     [refs.wpsList],
   );
 
+  const filteredJoints = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) {
+      return joints;
+    }
+    return joints.filter(
+      (j) =>
+        j.joint_code.toLowerCase().includes(query) ||
+        j.location.toLowerCase().includes(query) ||
+        (shipMap.get(j.ship_id)?.ship_code ?? '').toLowerCase().includes(query) ||
+        (j.accepted_by ?? '').toLowerCase().includes(query),
+    );
+  }, [joints, search, shipMap]);
+
   const openCreateModal = () => {
     setModalMode('create');
     setEditingJoint(null);
@@ -245,12 +261,11 @@ export function JointManager() {
   };
 
   const renderAcceptedDisplay = (joint: WeldJoint) => {
-    // Only display ACCEPTED when inspector-controlled acceptance is recorded.
     if (joint.status === 'ACCEPTED' && joint.accepted_by) {
       return (
         <div className="space-y-1">
           <StatusBadge tone="connected" label="ACCEPTED" />
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-slate-500">
             Inspector: {joint.accepted_by}
           </p>
         </div>
@@ -272,9 +287,16 @@ export function JointManager() {
 
       <SectionPanel
         title="Weld Joints Traceability Registry"
-        subtitle={`${total} weld joint${total === 1 ? '' : 's'} • New joints start in PLANNED; final acceptance is inspector-controlled`}
+        subtitle={`${total} weld joint${total === 1 ? '' : 's'} • New joints start PLANNED; final acceptance is inspector-controlled`}
         actions={
           <>
+            <SearchFilterInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Filter joint, ship, inspector..."
+              ariaLabel="Filter weld joints"
+            />
+
             <select
               aria-label="Filter joints by ship"
               value={shipFilter}
@@ -282,7 +304,7 @@ export function JointManager() {
                 setShipFilter(e.target.value);
                 setOffset(0);
               }}
-              className="rounded-lg border border-industrial-700 bg-industrial-950 px-3 py-2 text-xs text-slate-200 focus:border-amber-400 focus:outline-none"
+              className="rounded-md border border-canvas-border bg-white px-3 py-1.5 text-xs text-graphite focus:border-graphite focus:outline-none"
             >
               <option value="">All Ships</option>
               {refs.ships.map((ship) => (
@@ -299,7 +321,7 @@ export function JointManager() {
                 setStatusFilter(e.target.value as JointStatus | '');
                 setOffset(0);
               }}
-              className="rounded-lg border border-industrial-700 bg-industrial-950 px-3 py-2 text-xs text-slate-200 focus:border-amber-400 focus:outline-none"
+              className="rounded-md border border-canvas-border bg-white px-3 py-1.5 text-xs text-graphite focus:border-graphite focus:outline-none"
             >
               <option value="">All Statuses</option>
               {ALL_JOINT_STATUSES.map((st) => (
@@ -312,9 +334,9 @@ export function JointManager() {
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-semibold text-industrial-950 transition hover:bg-amber-400"
+              className="inline-flex items-center gap-1.5 rounded-md bg-graphite px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-graphite-800"
             >
-              <PlusIcon className="h-4 w-4" />
+              <PlusIcon className="h-3.5 w-3.5 text-lime" />
               <span>Create Joint</span>
             </button>
           </>
@@ -322,18 +344,26 @@ export function JointManager() {
       >
         {loading && joints.length === 0 ? (
           <LoadingStatePanel label="Loading weld joints..." />
-        ) : joints.length === 0 ? (
+        ) : filteredJoints.length === 0 ? (
           <EmptyStateCard
-            title="No Weld Joints Registered"
-            description="Create a weld joint by selecting an existing Ship, an active WPS, and optional Station, Welder, and Machine assignments."
-            phaseNote="Empty Registry"
+            title={
+              joints.length === 0
+                ? 'No Weld Joints Registered'
+                : 'No Matching Weld Joints'
+            }
+            description={
+              joints.length === 0
+                ? 'Create a weld joint by selecting an existing Ship, an active WPS, and optional Station, Welder, and Machine assignments.'
+                : 'Adjust your search query, ship filter, or lifecycle filter.'
+            }
+            phaseNote={joints.length === 0 ? 'Empty Registry' : 'No Matches'}
             icon={<ShipJointIcon className="h-5 w-5" />}
           />
         ) : (
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-industrial-800 text-xs uppercase tracking-wider text-slate-400">
+                <thead className="border-b border-canvas-border text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <tr>
                     <th className="pb-3 pr-4">Joint & Ship</th>
                     <th className="pb-3 pr-4">Location</th>
@@ -343,8 +373,8 @@ export function JointManager() {
                     <th className="pb-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-industrial-800/70">
-                  {joints.map((joint) => {
+                <tbody className="divide-y divide-canvas-border">
+                  {filteredJoints.map((joint) => {
                     const ship = shipMap.get(joint.ship_id);
                     const wps = wpsMap.get(joint.wps_id);
                     const station = joint.station_id
@@ -358,22 +388,22 @@ export function JointManager() {
                       : undefined;
 
                     return (
-                      <tr key={joint.id}>
+                      <tr key={joint.id} className="hover:bg-canvas/60">
                         <td className="py-3 pr-4">
-                          <p className="font-mono text-xs text-cyan-300">
+                          <p className="font-mono text-xs font-semibold text-teal-ink">
                             {joint.joint_code}
                           </p>
-                          <p className="text-xs text-amber-300">
+                          <p className="text-xs text-graphite-600">
                             {ship ? `${ship.ship_code} (${ship.name})` : joint.ship_id}
                           </p>
                         </td>
-                        <td className="py-3 pr-4 text-slate-200">
+                        <td className="py-3 pr-4 text-graphite-700">
                           {joint.location}
                         </td>
-                        <td className="py-3 pr-4 font-mono text-xs text-slate-200">
+                        <td className="py-3 pr-4 font-mono text-xs text-graphite">
                           {wps ? `${wps.wps_code} ${wps.revision}` : joint.wps_id}
                         </td>
-                        <td className="py-3 pr-4 text-xs text-slate-300">
+                        <td className="py-3 pr-4 text-xs text-slate-500">
                           <p>Station: {station?.station_code ?? 'Unassigned'}</p>
                           <p>Welder: {welder?.welder_code ?? 'Unassigned'}</p>
                           <p>Machine: {machine?.machine_code ?? 'Unassigned'}</p>
@@ -386,14 +416,14 @@ export function JointManager() {
                             <button
                               type="button"
                               onClick={() => setDetailJoint(joint)}
-                              className="rounded-lg border border-industrial-700 bg-industrial-950 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500"
+                              className="rounded-md border border-canvas-border bg-white px-3 py-1.5 text-xs font-medium text-graphite transition hover:border-graphite-600 hover:bg-canvas"
                             >
                               View
                             </button>
                             <button
                               type="button"
                               onClick={() => openEditModal(joint)}
-                              className="rounded-lg border border-industrial-700 bg-industrial-950 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500"
+                              className="rounded-md border border-canvas-border bg-white px-3 py-1.5 text-xs font-medium text-graphite transition hover:border-graphite-600 hover:bg-canvas"
                             >
                               Update
                             </button>
@@ -425,56 +455,56 @@ export function JointManager() {
           <div className="space-y-4 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               {renderAcceptedDisplay(detailJoint)}
-              <span className="font-mono text-xs text-slate-400">
+              <span className="font-mono text-xs text-slate-500">
                 ID: {detailJoint.id}
               </span>
             </div>
 
             <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border border-industrial-800 bg-industrial-950 p-3">
-                <dt className="text-xs uppercase text-slate-400">Ship</dt>
-                <dd className="mt-1 text-slate-100">
+              <div className="rounded-md border border-canvas-border bg-canvas/50 p-3">
+                <dt className="text-[11px] font-semibold uppercase text-slate-500">Ship</dt>
+                <dd className="mt-1 font-medium text-graphite">
                   {shipMap.get(detailJoint.ship_id)?.ship_code ?? detailJoint.ship_id}
                 </dd>
               </div>
-              <div className="rounded-lg border border-industrial-800 bg-industrial-950 p-3">
-                <dt className="text-xs uppercase text-slate-400">WPS</dt>
-                <dd className="mt-1 font-mono text-slate-100">
+              <div className="rounded-md border border-canvas-border bg-canvas/50 p-3">
+                <dt className="text-[11px] font-semibold uppercase text-slate-500">WPS</dt>
+                <dd className="mt-1 font-mono text-graphite">
                   {wpsMap.get(detailJoint.wps_id)?.wps_code ?? detailJoint.wps_id}
                 </dd>
               </div>
-              <div className="rounded-lg border border-industrial-800 bg-industrial-950 p-3">
-                <dt className="text-xs uppercase text-slate-400">Station</dt>
-                <dd className="mt-1 font-mono text-slate-100">
+              <div className="rounded-md border border-canvas-border bg-canvas/50 p-3">
+                <dt className="text-[11px] font-semibold uppercase text-slate-500">Station</dt>
+                <dd className="mt-1 font-mono text-graphite">
                   {detailJoint.station_id
                     ? stationMap.get(detailJoint.station_id)?.station_code ??
                       detailJoint.station_id
                     : 'Unassigned'}
                 </dd>
               </div>
-              <div className="rounded-lg border border-industrial-800 bg-industrial-950 p-3">
-                <dt className="text-xs uppercase text-slate-400">Welder</dt>
-                <dd className="mt-1 font-mono text-slate-100">
+              <div className="rounded-md border border-canvas-border bg-canvas/50 p-3">
+                <dt className="text-[11px] font-semibold uppercase text-slate-500">Welder</dt>
+                <dd className="mt-1 font-mono text-graphite">
                   {detailJoint.welder_id
                     ? welderMap.get(detailJoint.welder_id)?.welder_code ??
                       detailJoint.welder_id
                     : 'Unassigned'}
                 </dd>
               </div>
-              <div className="rounded-lg border border-industrial-800 bg-industrial-950 p-3">
-                <dt className="text-xs uppercase text-slate-400">Machine</dt>
-                <dd className="mt-1 font-mono text-slate-100">
+              <div className="rounded-md border border-canvas-border bg-canvas/50 p-3">
+                <dt className="text-[11px] font-semibold uppercase text-slate-500">Machine</dt>
+                <dd className="mt-1 font-mono text-graphite">
                   {detailJoint.machine_id
                     ? machineMap.get(detailJoint.machine_id)?.machine_code ??
                       detailJoint.machine_id
                     : 'Unassigned'}
                 </dd>
               </div>
-              <div className="rounded-lg border border-industrial-800 bg-industrial-950 p-3">
-                <dt className="text-xs uppercase text-slate-400">
+              <div className="rounded-md border border-canvas-border bg-canvas/50 p-3">
+                <dt className="text-[11px] font-semibold uppercase text-slate-500">
                   Inspector Acceptance
                 </dt>
-                <dd className="mt-1 text-xs text-slate-200">
+                <dd className="mt-1 text-xs text-graphite-700">
                   {detailJoint.accepted_by
                     ? `${detailJoint.accepted_by} at ${formatDateTime(detailJoint.accepted_at)}`
                     : 'Not accepted by inspector'}
@@ -482,9 +512,9 @@ export function JointManager() {
               </div>
             </dl>
 
-            <div className="rounded-lg border border-industrial-800 bg-industrial-950 p-3">
-              <p className="text-xs uppercase text-slate-400">Notes</p>
-              <p className="mt-1 text-slate-200">
+            <div className="rounded-md border border-canvas-border bg-canvas/50 p-3">
+              <p className="text-[11px] font-semibold uppercase text-slate-500">Notes</p>
+              <p className="mt-1 text-graphite-700">
                 {detailJoint.notes ?? 'No joint notes recorded.'}
               </p>
             </div>
@@ -499,7 +529,7 @@ export function JointManager() {
               ? 'Create Weld Joint (PLANNED)'
               : `Update Joint • ${editingJoint?.joint_code ?? ''}`
           }
-          subtitle="All foreign keys are validated by the Central Office Server."
+          subtitle="All foreign keys and lifecycle transitions are validated by FastAPI."
           onClose={() => setModalMode(null)}
         >
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
@@ -621,7 +651,7 @@ export function JointManager() {
             </div>
 
             {modalMode === 'edit' && status === 'ACCEPTED' ? (
-              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3">
+              <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3">
                 <FormInput
                   id="joint_accepted_by"
                   label="Inspector Identifier (Required for ACCEPTED)"
@@ -642,18 +672,18 @@ export function JointManager() {
               rows={2}
             />
 
-            <div className="flex justify-end gap-2 border-t border-industrial-800 pt-4">
+            <div className="flex justify-end gap-2 border-t border-canvas-border pt-4">
               <button
                 type="button"
                 onClick={() => setModalMode(null)}
-                className="rounded-lg border border-industrial-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-industrial-800"
+                className="rounded-md border border-canvas-border px-4 py-2 text-xs font-semibold text-graphite-700 hover:bg-canvas"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-industrial-950 transition hover:bg-amber-400 disabled:opacity-50"
+                className="rounded-md bg-graphite px-4 py-2 text-xs font-semibold text-white transition hover:bg-graphite-800 disabled:opacity-50"
               >
                 {submitting
                   ? 'Saving...'

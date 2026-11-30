@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { EmptyStateCard } from '../../components/common/EmptyStateCard';
 import {
+  ArrowRightIcon,
   OverviewIcon,
   RefreshIcon,
   ShipJointIcon,
@@ -32,14 +33,18 @@ interface OfficeOutletContext {
   snapshot: BackendHealthSnapshot;
 }
 
-const JOINT_STATUS_ORDER: JointStatus[] = [
-  'PLANNED',
-  'IN_PROGRESS',
-  'WELDED',
-  'AWAITING_INSPECTION',
-  'ACCEPTED',
-  'REWORK_REQUIRED',
-  'REJECTED',
+const JOINT_STATUS_META: Array<{
+  status: JointStatus;
+  label: string;
+  barClass: string;
+}> = [
+  { status: 'PLANNED', label: 'Planned', barClass: 'bg-slate-400' },
+  { status: 'IN_PROGRESS', label: 'In Progress', barClass: 'bg-teal' },
+  { status: 'WELDED', label: 'Welded', barClass: 'bg-graphite-600' },
+  { status: 'AWAITING_INSPECTION', label: 'Awaiting Inspection', barClass: 'bg-teal-ink' },
+  { status: 'ACCEPTED', label: 'Accepted', barClass: 'bg-emerald-600' },
+  { status: 'REWORK_REQUIRED', label: 'Rework Required', barClass: 'bg-amber-500' },
+  { status: 'REJECTED', label: 'Rejected', barClass: 'bg-red-600' },
 ];
 
 interface OverviewSummary {
@@ -82,14 +87,14 @@ export function OverviewPage() {
         listMachines({ limit: 1, offset: 0 }),
         listWps({ limit: 1, offset: 0 }),
         listJoints({ limit: 5, offset: 0 }),
-        ...JOINT_STATUS_ORDER.map((status) =>
-          listJoints({ limit: 1, offset: 0, status }),
+        ...JOINT_STATUS_META.map((item) =>
+          listJoints({ limit: 1, offset: 0, status: item.status }),
         ),
       ]);
 
-      const jointStatusCounts = JOINT_STATUS_ORDER.reduce(
-        (acc, status, idx) => {
-          acc[status] = statusPages[idx].total;
+      const jointStatusCounts = JOINT_STATUS_META.reduce(
+        (acc, item, idx) => {
+          acc[item.status] = statusPages[idx].total;
           return acc;
         },
         {} as Record<JointStatus, number>,
@@ -132,11 +137,12 @@ export function OverviewPage() {
         <LoadingStatePanel label="Fetching live registry totals from Central Office API..." />
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="sw-stagger grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
             <MetricPlaceholderCard
               label="Registered Ships"
               value={String(summary?.shipsTotal ?? '—')}
-              sublabel="Vessel / hull projects"
+              sublabel="Vessel & hull projects"
+              accent="lime"
             />
             <MetricPlaceholderCard
               label="Welding Stations"
@@ -144,39 +150,41 @@ export function OverviewPage() {
               sublabel={
                 summary
                   ? `${summary.enabledStationsTotal} enabled • 0 heartbeats`
-                  : 'Registered units'
+                  : 'Registered workstations'
               }
+              accent="teal"
             />
             <MetricPlaceholderCard
               label="Certified Welders"
               value={String(summary?.weldersTotal ?? '—')}
-              sublabel="Operator registry"
+              sublabel="Qualification registry"
             />
             <MetricPlaceholderCard
               label="Welding Machines"
               value={String(summary?.machinesTotal ?? '—')}
               sublabel={
                 summary
-                  ? `${summary.wpsTotal} WPS specifications`
-                  : 'Equipment registry'
+                  ? `${summary.wpsTotal} WPS procedures`
+                  : 'Power source assets'
               }
             />
             <MetricPlaceholderCard
               label="Weld Joints"
               value={String(summary?.jointsTotal ?? '—')}
               sublabel="Tracked traceability joints"
+              accent="lime"
             />
           </div>
 
           <SectionPanel
             title="Joint Lifecycle Distribution"
-            subtitle="Live counts by lifecycle status from PostgreSQL via /api/v1/joints"
+            subtitle="Live breakdown across PostgreSQL joint states"
             actions={
               <button
                 type="button"
                 onClick={() => void loadOverview()}
                 disabled={loading}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-industrial-700 bg-industrial-950 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-md border border-canvas-border bg-white px-3 py-1.5 text-xs font-medium text-graphite transition hover:bg-canvas disabled:opacity-50"
               >
                 <RefreshIcon
                   className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
@@ -188,34 +196,66 @@ export function OverviewPage() {
             {summary && summary.jointsTotal === 0 ? (
               <EmptyStateCard
                 title="No Weld Joints Registered Yet"
-                description="Create a ship, an active WPS, and a weld joint under Ships & Joints to begin tracking lifecycle states."
+                description="Register a ship, an active WPS, and a weld joint under Ships & Joints to begin tracking lifecycle states."
                 phaseNote="0 Joints Recorded"
                 icon={<ShipJointIcon className="h-5 w-5" />}
                 action={
                   <Link
                     to="/office/ships-joints"
-                    className="inline-flex items-center rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20"
+                    className="inline-flex items-center gap-2 rounded-md bg-graphite px-4 py-2 text-xs font-semibold text-white transition hover:bg-graphite-800"
                   >
-                    Open Ships & Joints →
+                    <span>Open Ships & Joints</span>
+                    <ArrowRightIcon className="h-3.5 w-3.5 text-lime" />
                   </Link>
                 }
               />
             ) : (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
-                {JOINT_STATUS_ORDER.map((status) => (
-                  <div
-                    key={status}
-                    className="rounded-lg border border-industrial-800 bg-industrial-950/70 p-3.5"
-                  >
-                    <StatusBadge
-                      tone={statusToneForJoint(status)}
-                      label={status.replace(/_/g, ' ')}
-                    />
-                    <p className="mt-3 font-mono text-2xl font-semibold text-white">
-                      {summary?.jointStatusCounts[status] ?? 0}
-                    </p>
-                  </div>
-                ))}
+              <div className="space-y-5">
+                {/* Segmented distribution bar */}
+                <div
+                  className="flex h-3 w-full overflow-hidden rounded-full bg-canvas-subtle"
+                  role="img"
+                  aria-label="Proportional weld joint status bar"
+                >
+                  {JOINT_STATUS_META.map((item) => {
+                    const count = summary?.jointStatusCounts[item.status] ?? 0;
+                    const pct =
+                      summary && summary.jointsTotal > 0
+                        ? (count / summary.jointsTotal) * 100
+                        : 0;
+                    if (pct <= 0) {
+                      return null;
+                    }
+                    return (
+                      <div
+                        key={item.status}
+                        style={{ width: `${pct}%` }}
+                        className={`${item.barClass} transition-all duration-300`}
+                        title={`${item.label}: ${count}`}
+                      />
+                    );
+                  })}
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
+                  {JOINT_STATUS_META.map((item) => {
+                    const count = summary?.jointStatusCounts[item.status] ?? 0;
+                    return (
+                      <div
+                        key={item.status}
+                        className="rounded-md border border-canvas-border bg-canvas/50 p-3.5"
+                      >
+                        <StatusBadge
+                          tone={statusToneForJoint(item.status)}
+                          label={item.label}
+                        />
+                        <p className="mt-3 font-mono text-2xl font-semibold text-graphite tabular-nums">
+                          {count}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </SectionPanel>
@@ -223,20 +263,21 @@ export function OverviewPage() {
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
             <SectionPanel
               title="Recent Ships"
-              subtitle="Latest registered ship/hull projects"
+              subtitle="Latest registered vessel projects"
               actions={
                 <Link
                   to="/office/ships-joints"
-                  className="text-xs font-semibold text-amber-300 hover:text-amber-200"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-graphite hover:text-teal-ink"
                 >
-                  Manage Ships →
+                  <span>Manage Ships</span>
+                  <ArrowRightIcon className="h-3.5 w-3.5" />
                 </Link>
               }
             >
               {summary && summary.recentShips.length > 0 ? (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-industrial-800 text-xs uppercase tracking-wider text-slate-400">
+                    <thead className="border-b border-canvas-border text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                       <tr>
                         <th className="pb-2.5 pr-4">Code</th>
                         <th className="pb-2.5 pr-4">Name</th>
@@ -244,13 +285,13 @@ export function OverviewPage() {
                         <th className="pb-2.5">Created</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-industrial-800/70">
+                    <tbody className="divide-y divide-canvas-border">
                       {summary.recentShips.map((ship) => (
-                        <tr key={ship.id}>
-                          <td className="py-2.5 pr-4 font-mono text-xs text-amber-300">
+                        <tr key={ship.id} className="hover:bg-canvas/60">
+                          <td className="py-2.5 pr-4 font-mono text-xs font-semibold text-graphite">
                             {ship.ship_code}
                           </td>
-                          <td className="py-2.5 pr-4 text-slate-100">
+                          <td className="py-2.5 pr-4 text-graphite-700">
                             {ship.name}
                           </td>
                           <td className="py-2.5 pr-4">
@@ -259,7 +300,7 @@ export function OverviewPage() {
                               label={ship.status}
                             />
                           </td>
-                          <td className="py-2.5 text-xs text-slate-400">
+                          <td className="py-2.5 font-mono text-xs text-slate-500 tabular-nums">
                             {formatDateTime(ship.created_at)}
                           </td>
                         </tr>
@@ -268,7 +309,7 @@ export function OverviewPage() {
                   </table>
                 </div>
               ) : (
-                <p className="text-sm text-slate-400">
+                <p className="text-sm text-slate-500">
                   No ships registered in the database yet.
                 </p>
               )}
@@ -280,16 +321,17 @@ export function OverviewPage() {
               actions={
                 <Link
                   to="/office/joints"
-                  className="text-xs font-semibold text-amber-300 hover:text-amber-200"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-graphite hover:text-teal-ink"
                 >
-                  Manage Joints →
+                  <span>Manage Joints</span>
+                  <ArrowRightIcon className="h-3.5 w-3.5" />
                 </Link>
               }
             >
               {summary && summary.recentJoints.length > 0 ? (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-industrial-800 text-xs uppercase tracking-wider text-slate-400">
+                    <thead className="border-b border-canvas-border text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                       <tr>
                         <th className="pb-2.5 pr-4">Joint Code</th>
                         <th className="pb-2.5 pr-4">Location</th>
@@ -297,13 +339,13 @@ export function OverviewPage() {
                         <th className="pb-2.5">Inspector</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-industrial-800/70">
+                    <tbody className="divide-y divide-canvas-border">
                       {summary.recentJoints.map((joint) => (
-                        <tr key={joint.id}>
-                          <td className="py-2.5 pr-4 font-mono text-xs text-cyan-300">
+                        <tr key={joint.id} className="hover:bg-canvas/60">
+                          <td className="py-2.5 pr-4 font-mono text-xs font-semibold text-teal-ink">
                             {joint.joint_code}
                           </td>
-                          <td className="py-2.5 pr-4 text-slate-200">
+                          <td className="py-2.5 pr-4 text-graphite-700">
                             {joint.location}
                           </td>
                           <td className="py-2.5 pr-4">
@@ -312,7 +354,7 @@ export function OverviewPage() {
                               label={joint.status}
                             />
                           </td>
-                          <td className="py-2.5 text-xs text-slate-400">
+                          <td className="py-2.5 text-xs text-slate-500">
                             {joint.accepted_by ?? '—'}
                           </td>
                         </tr>
@@ -321,7 +363,7 @@ export function OverviewPage() {
                   </table>
                 </div>
               ) : (
-                <p className="text-sm text-slate-400">
+                <p className="text-sm text-slate-500">
                   No weld joints registered in the database yet.
                 </p>
               )}
@@ -332,19 +374,19 @@ export function OverviewPage() {
 
       <section
         aria-label="Central Office Server Connectivity"
-        className="rounded-xl border border-industrial-700/80 bg-industrial-900 p-6"
+        className="rounded-lg border border-canvas-border bg-white p-5"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-industrial-800 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-canvas-border pb-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-industrial-700 bg-industrial-800 text-cyan-400">
-              <OverviewIcon className="h-5 w-5" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-md border border-canvas-border bg-canvas text-graphite">
+              <OverviewIcon className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-white">
+              <h2 className="text-sm font-semibold text-graphite">
                 Central Office Infrastructure Status
               </h2>
-              <p className="text-xs text-slate-400">
-                Live probes against FastAPI health and readiness endpoints
+              <p className="text-xs text-slate-500">
+                Live probes against FastAPI liveness and PostgreSQL readiness endpoints
               </p>
             </div>
           </div>
@@ -358,6 +400,7 @@ export function OverviewPage() {
                     ? 'disconnected'
                     : 'neutral'
             }
+            livePulse={snapshot.state === 'ready'}
             label={
               snapshot.state === 'ready'
                 ? 'API & PostgreSQL Ready'
@@ -371,31 +414,31 @@ export function OverviewPage() {
         </div>
 
         <dl className="mt-4 grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
-          <div className="rounded-lg border border-industrial-800 bg-industrial-950/70 p-4">
-            <dt className="text-xs uppercase tracking-wider text-slate-400">
+          <div className="rounded-md border border-canvas-border bg-canvas/50 p-3.5">
+            <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               FastAPI Process
             </dt>
-            <dd className="mt-1 font-mono text-sm text-slate-100">
+            <dd className="mt-1 font-mono text-sm font-medium text-graphite">
               {snapshot.liveness
                 ? `${snapshot.liveness.status} (${snapshot.liveness.version})`
                 : 'Not reachable'}
             </dd>
           </div>
-          <div className="rounded-lg border border-industrial-800 bg-industrial-950/70 p-4">
-            <dt className="text-xs uppercase tracking-wider text-slate-400">
+          <div className="rounded-md border border-canvas-border bg-canvas/50 p-3.5">
+            <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               PostgreSQL Database
             </dt>
-            <dd className="mt-1 font-mono text-sm text-slate-100">
+            <dd className="mt-1 font-mono text-sm font-medium text-graphite">
               {snapshot.readiness ? snapshot.readiness.database : 'Unknown'}
             </dd>
           </div>
-          <div className="rounded-lg border border-industrial-800 bg-industrial-950/70 p-4">
-            <dt className="text-xs uppercase tracking-wider text-slate-400">
-              Workstation Heartbeats
+          <div className="rounded-md border border-canvas-border bg-canvas/50 p-3.5">
+            <dt className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              Hardware Telemetry
             </dt>
-            <dd className="mt-1 flex items-center gap-2 text-xs text-slate-300">
-              <StationIcon className="h-4 w-4 text-amber-400" />
-              <span>Hardware telemetry not connected</span>
+            <dd className="mt-1 flex items-center gap-2 text-xs font-medium text-amber-800">
+              <StationIcon className="h-4 w-4 text-amber-600" />
+              <span>Not yet connected</span>
             </dd>
           </div>
         </dl>

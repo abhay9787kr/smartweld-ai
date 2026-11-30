@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { EmptyStateCard } from '../../components/common/EmptyStateCard';
 import { PlusIcon, ShipJointIcon } from '../../components/common/Icons';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -10,6 +10,7 @@ import {
   LoadingStatePanel,
   ModalDialog,
   PaginationBar,
+  SearchFilterInput,
   SectionPanel,
   formatDateTime,
   statusToneForJoint,
@@ -30,6 +31,7 @@ export function ShipManager() {
   const [ships, setShips] = useState<Ship[]>([]);
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
+  const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<ShipStatus | ''>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +70,19 @@ export function ShipManager() {
   useEffect(() => {
     void loadShips();
   }, [loadShips]);
+
+  const filteredShips = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) {
+      return ships;
+    }
+    return ships.filter(
+      (s) =>
+        s.ship_code.toLowerCase().includes(query) ||
+        s.name.toLowerCase().includes(query) ||
+        (s.project_description ?? '').toLowerCase().includes(query),
+    );
+  }, [ships, search]);
 
   const openDetailModal = async (ship: Ship) => {
     setDetailShip(ship);
@@ -147,6 +162,12 @@ export function ShipManager() {
         subtitle={`${total} ship${total === 1 ? '' : 's'} matching filter`}
         actions={
           <>
+            <SearchFilterInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Filter code, vessel name..."
+              ariaLabel="Filter ships"
+            />
             <select
               aria-label="Filter ships by status"
               value={statusFilter}
@@ -154,7 +175,7 @@ export function ShipManager() {
                 setStatusFilter(e.target.value as ShipStatus | '');
                 setOffset(0);
               }}
-              className="rounded-lg border border-industrial-700 bg-industrial-950 px-3 py-2 text-xs text-slate-200 focus:border-amber-400 focus:outline-none"
+              className="rounded-md border border-canvas-border bg-white px-3 py-1.5 text-xs text-graphite focus:border-graphite focus:outline-none"
             >
               <option value="">All Statuses</option>
               {SHIP_STATUSES.map((item) => (
@@ -166,9 +187,9 @@ export function ShipManager() {
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-semibold text-industrial-950 transition hover:bg-amber-400"
+              className="inline-flex items-center gap-1.5 rounded-md bg-graphite px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-graphite-800"
             >
-              <PlusIcon className="h-4 w-4" />
+              <PlusIcon className="h-3.5 w-3.5 text-lime" />
               <span>Create Ship</span>
             </button>
           </>
@@ -176,18 +197,22 @@ export function ShipManager() {
       >
         {loading && ships.length === 0 ? (
           <LoadingStatePanel label="Loading registered ships..." />
-        ) : ships.length === 0 ? (
+        ) : filteredShips.length === 0 ? (
           <EmptyStateCard
-            title="No Ships Registered"
-            description="Register a ship or hull project before adding structural weld joints."
-            phaseNote="Empty Registry"
+            title={ships.length === 0 ? 'No Ships Registered' : 'No Matching Ships'}
+            description={
+              ships.length === 0
+                ? 'Register a ship or hull project before adding structural weld joints.'
+                : 'Adjust your search query or status filter.'
+            }
+            phaseNote={ships.length === 0 ? 'Empty Registry' : 'No Matches'}
             icon={<ShipJointIcon className="h-5 w-5" />}
           />
         ) : (
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-industrial-800 text-xs uppercase tracking-wider text-slate-400">
+                <thead className="border-b border-canvas-border text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <tr>
                     <th className="pb-3 pr-4">Ship Code</th>
                     <th className="pb-3 pr-4">Name & Description</th>
@@ -196,16 +221,16 @@ export function ShipManager() {
                     <th className="pb-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-industrial-800/70">
-                  {ships.map((ship) => (
-                    <tr key={ship.id}>
-                      <td className="py-3 pr-4 font-mono text-xs text-amber-300">
+                <tbody className="divide-y divide-canvas-border">
+                  {filteredShips.map((ship) => (
+                    <tr key={ship.id} className="hover:bg-canvas/60">
+                      <td className="py-3 pr-4 font-mono text-xs font-semibold text-graphite">
                         {ship.ship_code}
                       </td>
                       <td className="py-3 pr-4">
-                        <p className="font-medium text-white">{ship.name}</p>
+                        <p className="font-medium text-graphite">{ship.name}</p>
                         {ship.project_description ? (
-                          <p className="mt-0.5 line-clamp-1 text-xs text-slate-400">
+                          <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
                             {ship.project_description}
                           </p>
                         ) : null}
@@ -216,7 +241,7 @@ export function ShipManager() {
                           label={ship.status}
                         />
                       </td>
-                      <td className="py-3 pr-4 text-xs text-slate-400">
+                      <td className="py-3 pr-4 font-mono text-xs text-slate-500 tabular-nums">
                         {formatDateTime(ship.created_at)}
                       </td>
                       <td className="py-3 text-right">
@@ -224,14 +249,14 @@ export function ShipManager() {
                           <button
                             type="button"
                             onClick={() => void openDetailModal(ship)}
-                            className="rounded-lg border border-industrial-700 bg-industrial-950 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500"
+                            className="rounded-md border border-canvas-border bg-white px-3 py-1.5 text-xs font-medium text-graphite transition hover:border-graphite-600 hover:bg-canvas"
                           >
                             View
                           </button>
                           <button
                             type="button"
                             onClick={() => openEditModal(ship)}
-                            className="rounded-lg border border-industrial-700 bg-industrial-950 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500"
+                            className="rounded-md border border-canvas-border bg-white px-3 py-1.5 text-xs font-medium text-graphite transition hover:border-graphite-600 hover:bg-canvas"
                           >
                             Edit
                           </button>
@@ -265,62 +290,66 @@ export function ShipManager() {
                 tone={statusToneForShip(detailShip.status)}
                 label={detailShip.status}
               />
-              <span className="font-mono text-xs text-slate-400">
+              <span className="font-mono text-xs text-slate-500">
                 ID: {detailShip.id}
               </span>
             </div>
 
-            <div className="rounded-lg border border-industrial-800 bg-industrial-950 p-3">
-              <p className="text-xs uppercase text-slate-400">
+            <div className="rounded-md border border-canvas-border bg-canvas/50 p-3">
+              <p className="text-[11px] font-semibold uppercase text-slate-500">
                 Project Description
               </p>
-              <p className="mt-1 text-slate-200">
+              <p className="mt-1 text-graphite-700">
                 {detailShip.project_description ?? 'No description provided.'}
               </p>
             </div>
 
             <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border border-industrial-800 bg-industrial-950 p-3">
-                <dt className="text-xs uppercase text-slate-400">Created At</dt>
-                <dd className="mt-1 font-mono text-xs text-slate-200">
+              <div className="rounded-md border border-canvas-border bg-canvas/50 p-3">
+                <dt className="text-[11px] font-semibold uppercase text-slate-500">
+                  Created At
+                </dt>
+                <dd className="mt-1 font-mono text-xs text-graphite tabular-nums">
                   {formatDateTime(detailShip.created_at)}
                 </dd>
               </div>
-              <div className="rounded-lg border border-industrial-800 bg-industrial-950 p-3">
-                <dt className="text-xs uppercase text-slate-400">Updated At</dt>
-                <dd className="mt-1 font-mono text-xs text-slate-200">
+              <div className="rounded-md border border-canvas-border bg-canvas/50 p-3">
+                <dt className="text-[11px] font-semibold uppercase text-slate-500">
+                  Updated At
+                </dt>
+                <dd className="mt-1 font-mono text-xs text-graphite tabular-nums">
                   {formatDateTime(detailShip.updated_at)}
                 </dd>
               </div>
             </dl>
 
             <div>
-              <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Registered Joints for This Ship
               </h4>
               {detailLoading ? (
                 <LoadingStatePanel label="Loading ship joints..." />
               ) : detailJoints.length === 0 ? (
-                <p className="rounded-lg border border-industrial-800 bg-industrial-950 p-3 text-xs text-slate-400">
+                <p className="rounded-md border border-canvas-border bg-canvas/50 p-3 text-xs text-slate-500">
                   No weld joints registered for this ship yet.
                 </p>
               ) : (
-                <div className="overflow-x-auto rounded-lg border border-industrial-800">
+                <div className="overflow-x-auto rounded-md border border-canvas-border">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-industrial-800 bg-industrial-950 text-slate-400">
+                    <thead className="border-b border-canvas-border bg-canvas text-slate-500">
                       <tr>
                         <th className="px-3 py-2">Joint Code</th>
                         <th className="px-3 py-2">Location</th>
                         <th className="px-3 py-2">Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-industrial-800">
+                    <tbody className="divide-y divide-canvas-border">
                       {detailJoints.map((joint) => (
                         <tr key={joint.id}>
-                          <td className="px-3 py-2 font-mono text-cyan-300">
+                          <td className="px-3 py-2 font-mono font-medium text-teal-ink">
                             {joint.joint_code}
                           </td>
-                          <td className="px-3 py-2 text-slate-200">
+                          <td className="px-3 py-2 text-graphite-700">
                             {joint.location}
                           </td>
                           <td className="px-3 py-2">
@@ -393,18 +422,18 @@ export function ShipManager() {
               ))}
             </FormSelect>
 
-            <div className="flex justify-end gap-2 border-t border-industrial-800 pt-4">
+            <div className="flex justify-end gap-2 border-t border-canvas-border pt-4">
               <button
                 type="button"
                 onClick={() => setModalMode(null)}
-                className="rounded-lg border border-industrial-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-industrial-800"
+                className="rounded-md border border-canvas-border px-4 py-2 text-xs font-semibold text-graphite-700 hover:bg-canvas"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-industrial-950 transition hover:bg-amber-400 disabled:opacity-50"
+                className="rounded-md bg-graphite px-4 py-2 text-xs font-semibold text-white transition hover:bg-graphite-800 disabled:opacity-50"
               >
                 {submitting
                   ? 'Saving...'

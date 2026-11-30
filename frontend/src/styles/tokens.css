@@ -1,0 +1,28 @@
+:root {
+  /* Core brand & neutral surfaces */
+  --sw-graphite: #111827;
+  --sw-graphite-deep: #0B101B;
+  --sw-graphite-elevated: #1F2937;
+  --sw-canvas: #F5F6F3;
+  --sw-surface: #FFFFFF;
+  --sw-surface-subtle: #ECEEE9;
+  --sw-border: #E2E4DE;
+  --sw-border-strong: #CBD0C7;
+
+  /* Distinctive industrial accents */
+  --sw-lime: #B9F36A;
+  --sw-teal: #56C9CE;
+
+  /* Semantic state colors (used strictly for meaningful system states) */
+  --sw-success: #16A34A;
+  --sw-warning: #D97706;
+  --sw-danger: #DC2626;
+
+  /* Radii & motion timings */
+  --sw-radius-sm: 6px;
+  --sw-radius-md: 8px;
+  --sw-radius-lg: 12px;
+  --sw-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sw-duration-fast: 160ms;
+  --sw-duration-base: 210ms;
+}

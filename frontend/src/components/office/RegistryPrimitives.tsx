@@ -1,10 +1,12 @@
-import type {
-  InputHTMLAttributes,
-  ReactNode,
-  SelectHTMLAttributes,
-  TextareaHTMLAttributes,
+import {
+  useEffect,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
 } from 'react';
-import { CloseIcon } from '../common/Icons';
+import { createPortal } from 'react-dom';
+import { CloseIcon, SearchIcon } from '../common/Icons';
 import type { StatusTone } from '../common/StatusBadge';
 import type { JointStatus, ShipStatus } from '../../types/registry';
 
@@ -65,10 +67,10 @@ export function LoadingStatePanel({ label = 'Loading records...' }: { label?: st
     <div
       role="status"
       aria-live="polite"
-      className="flex items-center gap-3 rounded-xl border border-industrial-700/80 bg-industrial-900/70 p-6 text-sm text-slate-300"
+      className="flex items-center gap-3 rounded-lg border border-canvas-border bg-canvas-subtle/60 p-6 text-sm text-graphite-700"
     >
       <span
-        className="h-4 w-4 animate-spin rounded-full border-2 border-amber-400 border-t-transparent"
+        className="h-4 w-4 animate-spin rounded-full border-2 border-graphite border-t-transparent"
         aria-hidden="true"
       />
       <span>{label}</span>
@@ -86,14 +88,14 @@ export function ErrorStateBanner({
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
     >
       <p className="min-w-0 flex-1">{message}</p>
       {onRetry ? (
         <button
           type="button"
           onClick={onRetry}
-          className="rounded-lg border border-rose-400/50 bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-rose-100 transition hover:bg-rose-500/30"
+          className="rounded-md border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-800 transition hover:bg-red-100"
         >
           Retry
         </button>
@@ -114,18 +116,48 @@ export function SectionPanel({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-industrial-700/80 bg-industrial-900">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-industrial-800 px-5 py-4">
+    <section className="rounded-lg border border-canvas-border bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-canvas-border px-5 py-4">
         <div>
-          <h2 className="text-base font-semibold text-white">{title}</h2>
+          <h2 className="text-sm font-semibold tracking-tight text-graphite sm:text-base">
+            {title}
+          </h2>
           {subtitle ? (
-            <p className="mt-0.5 text-xs text-slate-400">{subtitle}</p>
+            <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
           ) : null}
         </div>
-        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+        {actions ? (
+          <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        ) : null}
       </div>
       <div className="p-5">{children}</div>
     </section>
+  );
+}
+
+export function SearchFilterInput({
+  value,
+  onChange,
+  placeholder = 'Search records...',
+  ariaLabel = 'Search records',
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  placeholder?: string;
+  ariaLabel?: string;
+}) {
+  return (
+    <div className="relative min-w-[200px]">
+      <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+      <input
+        type="search"
+        aria-label={ariaLabel}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="w-full rounded-md border border-canvas-border bg-canvas py-1.5 pl-8 pr-3 text-xs text-graphite placeholder:text-slate-400 transition focus:border-graphite focus:bg-white focus:outline-none"
+      />
+    </div>
   );
 }
 
@@ -150,17 +182,23 @@ export function PaginationBar({
   const canNext = offset + limit < total;
 
   return (
-    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-industrial-800 pt-4 text-xs text-slate-400">
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-canvas-border pt-4 text-xs text-slate-500">
       <p>
-        Showing <span className="font-mono text-slate-200">{start}–{end}</span> of{' '}
-        <span className="font-mono text-slate-200">{total}</span>
+        Showing{' '}
+        <span className="font-mono font-medium text-graphite tabular-nums">
+          {start}–{end}
+        </span>{' '}
+        of{' '}
+        <span className="font-mono font-medium text-graphite tabular-nums">
+          {total}
+        </span>
       </p>
       <div className="flex items-center gap-2">
         <button
           type="button"
           disabled={!canPrev}
           onClick={() => onOffsetChange(Math.max(0, offset - limit))}
-          className="rounded-lg border border-industrial-700 bg-industrial-950 px-3 py-1.5 font-medium text-slate-200 transition hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
+          className="rounded-md border border-canvas-border bg-white px-3 py-1.5 font-medium text-graphite-700 transition hover:border-canvas-strong hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-40"
         >
           Previous
         </button>
@@ -168,7 +206,7 @@ export function PaginationBar({
           type="button"
           disabled={!canNext}
           onClick={() => onOffsetChange(offset + limit)}
-          className="rounded-lg border border-industrial-700 bg-industrial-950 px-3 py-1.5 font-medium text-slate-200 transition hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
+          className="rounded-md border border-canvas-border bg-white px-3 py-1.5 font-medium text-graphite-700 transition hover:border-canvas-strong hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-40"
         >
           Next
         </button>
@@ -183,15 +221,15 @@ interface FormInputProps extends InputHTMLAttributes<HTMLInputElement> {
 
 export function FormInput({ label, id, className = '', ...props }: FormInputProps) {
   return (
-    <label htmlFor={id} className="block text-xs font-medium text-slate-300">
+    <label htmlFor={id} className="block text-xs font-medium text-graphite-700">
       <span>
         {label}
-        {props.required ? <span className="ml-1 text-amber-400">*</span> : null}
+        {props.required ? <span className="ml-1 text-red-600">*</span> : null}
       </span>
       <input
         id={id}
         {...props}
-        className={`mt-1.5 w-full rounded-lg border border-industrial-700 bg-industrial-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+        className={`mt-1.5 w-full rounded-md border border-canvas-border bg-canvas/50 px-3 py-2 text-sm text-graphite placeholder:text-slate-400 transition focus:border-graphite focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:bg-canvas-subtle disabled:text-slate-500 ${className}`}
       />
     </label>
   );
@@ -210,15 +248,15 @@ export function FormSelect({
   ...props
 }: FormSelectProps) {
   return (
-    <label htmlFor={id} className="block text-xs font-medium text-slate-300">
+    <label htmlFor={id} className="block text-xs font-medium text-graphite-700">
       <span>
         {label}
-        {props.required ? <span className="ml-1 text-amber-400">*</span> : null}
+        {props.required ? <span className="ml-1 text-red-600">*</span> : null}
       </span>
       <select
         id={id}
         {...props}
-        className={`mt-1.5 w-full rounded-lg border border-industrial-700 bg-industrial-950 px-3 py-2 text-sm text-slate-100 focus:border-amber-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+        className={`mt-1.5 w-full rounded-md border border-canvas-border bg-canvas/50 px-3 py-2 text-sm text-graphite transition focus:border-graphite focus:bg-white focus:outline-none disabled:cursor-not-allowed disabled:bg-canvas-subtle disabled:text-slate-500 ${className}`}
       >
         {children}
       </select>
@@ -237,12 +275,12 @@ export function FormTextarea({
   ...props
 }: FormTextareaProps) {
   return (
-    <label htmlFor={id} className="block text-xs font-medium text-slate-300">
+    <label htmlFor={id} className="block text-xs font-medium text-graphite-700">
       <span>{label}</span>
       <textarea
         id={id}
         {...props}
-        className={`mt-1.5 w-full rounded-lg border border-industrial-700 bg-industrial-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none ${className}`}
+        className={`mt-1.5 w-full rounded-md border border-canvas-border bg-canvas/50 px-3 py-2 text-sm text-graphite placeholder:text-slate-400 transition focus:border-graphite focus:bg-white focus:outline-none ${className}`}
       />
     </label>
   );
@@ -259,7 +297,17 @@ export function ModalDialog({
   onClose: () => void;
   children: ReactNode;
 }) {
-  return (
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  const dialogContent = (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       role="dialog"
@@ -267,28 +315,34 @@ export function ModalDialog({
       aria-label={title}
     >
       <div
-        className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+        className="sw-modal-backdrop fixed inset-0 bg-graphite/60 backdrop-blur-[2px]"
         onClick={onClose}
       />
-      <div className="relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-industrial-700 bg-industrial-900 shadow-2xl">
-        <div className="flex items-start justify-between gap-4 border-b border-industrial-800 px-5 py-4">
+      <div className="sw-modal-panel relative z-10 flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-canvas-border bg-white shadow-xl">
+        <div className="flex items-start justify-between gap-4 border-b border-canvas-border bg-canvas/60 px-5 py-4">
           <div>
-            <h3 className="text-base font-semibold text-white">{title}</h3>
+            <h3 className="text-base font-semibold text-graphite">{title}</h3>
             {subtitle ? (
-              <p className="mt-0.5 text-xs text-slate-400">{subtitle}</p>
+              <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
             ) : null}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-industrial-800 hover:text-white"
+            className="rounded-md p-1.5 text-slate-500 transition hover:bg-canvas-subtle hover:text-graphite"
           >
-            <CloseIcon className="h-5 w-5" />
+            <CloseIcon className="h-4 w-4" />
           </button>
         </div>
         <div className="overflow-y-auto p-5">{children}</div>
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') {
+    return dialogContent;
+  }
+
+  return createPortal(dialogContent, document.body);
 }

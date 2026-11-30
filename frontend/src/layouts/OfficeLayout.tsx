@@ -5,6 +5,7 @@ import {
   useBackendHealth,
 } from '../components/common/BackendStatusIndicator';
 import {
+  ArrowRightIcon,
   CloseIcon,
   InspectionIcon,
   MachineIcon,
@@ -22,6 +23,7 @@ import type { OfficeNavItem, OfficeSectionId } from '../types/office';
 
 interface NavEntry extends OfficeNavItem {
   icon: ReactNode;
+  group: 'operations' | 'registry' | 'insights';
 }
 
 const OFFICE_NAV_ITEMS: NavEntry[] = [
@@ -29,22 +31,25 @@ const OFFICE_NAV_ITEMS: NavEntry[] = [
     id: 'overview',
     label: 'Overview',
     path: '/office',
-    description: 'Centralized platform summary, registry totals, and server readiness.',
+    description: 'Centralized registry telemetry, joint lifecycle distribution, and API health.',
     icon: <OverviewIcon className="h-4 w-4" />,
+    group: 'operations',
   },
   {
     id: 'ships-joints',
     label: 'Ships & Joints',
     path: '/office/ships-joints',
-    description: 'Vessel projects, structural weld joints, and inspector decisions.',
+    description: 'Vessel projects, structural weld joints, and inspector-controlled acceptance.',
     icon: <ShipJointIcon className="h-4 w-4" />,
+    group: 'registry',
   },
   {
     id: 'stations',
     label: 'Welding Stations',
     path: '/office/stations',
-    description: 'Registered shop-floor stations and authentic heartbeat state.',
+    description: 'Registered shop-floor stations and authentic heartbeat status.',
     icon: <StationIcon className="h-4 w-4" />,
+    group: 'registry',
   },
   {
     id: 'welders',
@@ -52,13 +57,15 @@ const OFFICE_NAV_ITEMS: NavEntry[] = [
     path: '/office/welders',
     description: 'Certified welding operators and qualification references.',
     icon: <WelderIcon className="h-4 w-4" />,
+    group: 'registry',
   },
   {
     id: 'machines',
     label: 'Machines',
     path: '/office/machines',
-    description: 'Welding power sources and calibration schedules.',
+    description: 'Welding power sources and calibration certificate schedules.',
     icon: <MachineIcon className="h-4 w-4" />,
+    group: 'registry',
   },
   {
     id: 'wps',
@@ -66,34 +73,39 @@ const OFFICE_NAV_ITEMS: NavEntry[] = [
     path: '/office/wps',
     description: 'Welding Procedure Specifications and configurable parameter limits.',
     icon: <WpsIcon className="h-4 w-4" />,
+    group: 'registry',
   },
   {
     id: 'ai-inspection',
     label: 'AI Inspection',
     path: '/office/ai-inspection',
-    description: 'Automated visual weld inspection queue (pending future phase).',
+    description: 'Post-weld photograph intake workspace (inference pipeline pending).',
     icon: <InspectionIcon className="h-4 w-4" />,
+    group: 'insights',
   },
   {
     id: 'traceability',
     label: 'Traceability',
     path: '/office/traceability',
-    description: 'End-to-end joint, welder, and parameter audit ledger.',
+    description: 'Recorded ship, joint, WPS, and inspector sign-off chains.',
     icon: <TraceabilityIcon className="h-4 w-4" />,
+    group: 'insights',
   },
   {
     id: 'reports',
     label: 'Reports',
     path: '/office/reports',
-    description: 'Quality compliance summaries and exportable records.',
+    description: 'Quality readiness metrics and future compliance export center.',
     icon: <ReportsIcon className="h-4 w-4" />,
+    group: 'insights',
   },
   {
     id: 'settings',
     label: 'Settings',
     path: '/office/settings',
-    description: 'Central server connection settings and current platform scope.',
+    description: 'Central server connection endpoints and capability boundaries.',
     icon: <SettingsIcon className="h-4 w-4" />,
+    group: 'insights',
   },
 ];
 
@@ -107,6 +119,12 @@ function resolveActiveSection(pathname: string): OfficeNavItem {
   return matched ?? OFFICE_NAV_ITEMS[0];
 }
 
+const NAV_GROUPS: Array<{ key: NavEntry['group']; label: string }> = [
+  { key: 'operations', label: 'Workspace' },
+  { key: 'registry', label: 'Core Registry' },
+  { key: 'insights', label: 'Quality & System' },
+];
+
 export function OfficeLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { snapshot, isRefreshing, refresh } = useBackendHealth();
@@ -114,69 +132,97 @@ export function OfficeLayout() {
   const activeSection = resolveActiveSection(location.pathname);
 
   const renderNavLinks = (onNavigate?: () => void) => (
-    <nav aria-label="Central office navigation" className="flex flex-col gap-1">
-      {OFFICE_NAV_ITEMS.map((item) => (
-        <NavLink
-          key={item.id}
-          to={item.path}
-          end={item.id === 'overview'}
-          onClick={onNavigate}
-          className={({ isActive }) =>
-            `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${
-              isActive
-                ? 'border border-amber-500/40 bg-amber-500/10 text-amber-300'
-                : 'border border-transparent text-slate-300 hover:bg-industrial-800/80 hover:text-white'
-            }`
-          }
-        >
-          {item.icon}
-          <span>{item.label}</span>
-        </NavLink>
-      ))}
+    <nav aria-label="Central office navigation" className="space-y-5">
+      {NAV_GROUPS.map((group) => {
+        const items = OFFICE_NAV_ITEMS.filter((item) => item.group === group.key);
+        return (
+          <div key={group.key}>
+            <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+              {group.label}
+            </p>
+            <div className="flex flex-col gap-0.5">
+              {items.map((item) => (
+                <NavLink
+                  key={item.id}
+                  to={item.path}
+                  end={item.id === 'overview'}
+                  onClick={onNavigate}
+                  className={({ isActive }) =>
+                    `group relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors ${
+                      isActive
+                        ? 'bg-white/[0.1] text-white'
+                        : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <span
+                        className={`absolute inset-y-1.5 left-0 w-[2.5px] rounded-full transition-opacity ${
+                          isActive ? 'bg-lime opacity-100' : 'opacity-0'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className={isActive ? 'text-lime' : 'text-slate-400 group-hover:text-slate-200'}>
+                        {item.icon}
+                      </span>
+                      <span className="truncate">{item.label}</span>
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+          </div>
+        );
+      })}
     </nav>
   );
 
   return (
-    <div className="min-h-screen bg-industrial-950 text-slate-100 lg:flex">
-      {/* Desktop sidebar */}
-      <aside className="hidden w-72 shrink-0 flex-col justify-between overflow-y-auto border-r border-industrial-800 bg-industrial-900/95 p-5 lg:sticky lg:top-0 lg:flex lg:h-screen">
+    <div className="min-h-screen bg-canvas text-graphite lg:flex">
+      {/* Graphite sidebar */}
+      <aside className="hidden w-64 shrink-0 flex-col justify-between overflow-y-auto border-r border-graphite-800 bg-graphite px-4 py-5 text-white lg:sticky lg:top-0 lg:flex lg:h-screen">
         <div>
-          <div className="border-b border-industrial-800 pb-4">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500 font-mono text-sm font-bold text-industrial-950">
+          <div className="border-b border-graphite-800 pb-4">
+            <div className="flex items-center gap-3">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-lime font-mono text-xs font-bold text-graphite">
                 SW
               </span>
               <div>
-                <p className="text-sm font-bold tracking-wide text-white">
+                <p className="text-sm font-semibold tracking-tight text-white">
                   SmartWeld AI
                 </p>
-                <p className="text-xs text-slate-400">
-                  Central Office • Team Vaidyax
+                <p className="text-[11px] text-slate-400">
+                  Team Vaidyax • Office
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="mt-4">{renderNavLinks()}</div>
+          <div className="mt-5">{renderNavLinks()}</div>
         </div>
 
-        <div className="mt-4 space-y-2.5 border-t border-industrial-800 pt-4">
-          <div className="rounded-lg border border-industrial-700/80 bg-industrial-950/80 p-3">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Workstation Preview
-            </p>
-            <p className="mt-1 text-xs text-slate-400">
-              Open the high-contrast shop-floor unit shell.
+        <div className="mt-6 space-y-3 border-t border-graphite-800 pt-4">
+          <div className="rounded-md border border-graphite-800 bg-graphite-950 p-3">
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-teal">
+                Operator Terminal
+              </p>
+              <span className="font-mono text-[10px] text-slate-400">DEMO</span>
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-slate-400">
+              Launch high-contrast shop-floor unit view.
             </p>
             <Link
               to="/station/demo"
-              className="mt-2.5 inline-flex w-full items-center justify-center rounded-md border border-cyan-500/40 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20"
+              className="mt-2.5 inline-flex w-full items-center justify-between rounded-md border border-teal/40 bg-teal/10 px-2.5 py-1.5 text-xs font-medium text-teal transition hover:bg-teal/20"
             >
-              Open Demo Station →
+              <span>Open Station</span>
+              <ArrowRightIcon className="h-3.5 w-3.5" />
             </Link>
           </div>
-          <p className="text-[11px] text-slate-500">
-            Core Registry Active • Local Monorepo
+          <p className="px-1 font-mono text-[10px] text-slate-500">
+            V1.0 • POSTGRESQL REGISTRY
           </p>
         </div>
       </aside>
@@ -190,22 +236,27 @@ export function OfficeLayout() {
           aria-label="Mobile navigation menu"
         >
           <div
-            className="fixed inset-0 bg-black/70"
+            className="sw-modal-backdrop fixed inset-0 bg-graphite/70"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative z-10 flex w-72 max-w-[85vw] flex-col justify-between overflow-y-auto border-r border-industrial-800 bg-industrial-900 p-5">
+          <div className="sw-modal-panel relative z-10 flex w-72 max-w-[85vw] flex-col justify-between overflow-y-auto border-r border-graphite-800 bg-graphite p-5 text-white">
             <div>
-              <div className="flex items-center justify-between border-b border-industrial-800 pb-4">
-                <span className="text-sm font-bold text-white">
-                  SmartWeld AI Office
-                </span>
+              <div className="flex items-center justify-between border-b border-graphite-800 pb-4">
+                <div className="flex items-center gap-2.5">
+                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-lime font-mono text-xs font-bold text-graphite">
+                    SW
+                  </span>
+                  <span className="text-sm font-semibold text-white">
+                    SmartWeld AI
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label="Close navigation menu"
-                  className="rounded-lg p-1.5 text-slate-300 hover:bg-industrial-800"
+                  className="rounded-md p-1.5 text-slate-300 hover:bg-graphite-800"
                 >
-                  <CloseIcon className="h-5 w-5" />
+                  <CloseIcon className="h-4 w-4" />
                 </button>
               </div>
               <div className="mt-4">
@@ -215,56 +266,57 @@ export function OfficeLayout() {
             <Link
               to="/station/demo"
               onClick={() => setMobileMenuOpen(false)}
-              className="mt-4 inline-flex w-full items-center justify-center rounded-md border border-cyan-500/40 bg-cyan-500/10 px-3 py-2.5 text-xs font-semibold text-cyan-300"
+              className="mt-4 inline-flex w-full items-center justify-between rounded-md border border-teal/40 bg-teal/10 px-3 py-2 text-xs font-medium text-teal"
             >
-              Open Demo Station →
+              <span>Open Demo Station</span>
+              <ArrowRightIcon className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
       ) : null}
 
-      {/* Main workspace */}
+      {/* Main neutral workspace */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-industrial-800 bg-industrial-950/90 px-4 py-3.5 backdrop-blur sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 border-b border-canvas-border bg-canvas/90 px-4 py-3.5 backdrop-blur-sm sm:px-6 lg:px-8">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open navigation menu"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-industrial-700 bg-industrial-900 text-slate-200 lg:hidden"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-canvas-border bg-white text-graphite lg:hidden"
               >
-                <MenuIcon className="h-5 w-5" />
+                <MenuIcon className="h-4 w-4" />
               </button>
               <div>
-                <h1 className="text-base font-semibold text-white sm:text-lg">
+                <h1 className="text-base font-semibold tracking-tight text-graphite sm:text-lg">
                   {activeSection.label}
                 </h1>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   {activeSection.description}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <BackendStatusIndicator
-                snapshot={snapshot}
-                isRefreshing={isRefreshing}
-                onRefresh={() => void refresh()}
-              />
-            </div>
+            <BackendStatusIndicator
+              snapshot={snapshot}
+              isRefreshing={isRefreshing}
+              onRefresh={() => void refresh()}
+            />
           </div>
         </header>
 
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <Outlet
-            context={{
-              snapshot,
-              isRefreshing,
-              refresh,
-              activeSection: activeSection.id as OfficeSectionId,
-            }}
-          />
+          <div key={location.pathname} className="sw-page-enter mx-auto max-w-7xl">
+            <Outlet
+              context={{
+                snapshot,
+                isRefreshing,
+                refresh,
+                activeSection: activeSection.id as OfficeSectionId,
+              }}
+            />
+          </div>
         </main>
       </div>
     </div>

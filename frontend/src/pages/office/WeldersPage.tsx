@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { EmptyStateCard } from '../../components/common/EmptyStateCard';
 import { PlusIcon, WelderIcon } from '../../components/common/Icons';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -9,6 +9,7 @@ import {
   LoadingStatePanel,
   ModalDialog,
   PaginationBar,
+  SearchFilterInput,
   SectionPanel,
   formatDateTime,
 } from '../../components/office/RegistryPrimitives';
@@ -25,6 +26,8 @@ export function WeldersPage() {
   const [welders, setWelders] = useState<Welder[]>([]);
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
+  const [search, setSearch] = useState('');
+  const [activeFilter, setActiveFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,7 +45,11 @@ export function WeldersPage() {
     setLoading(true);
     setError(null);
     try {
-      const page = await listWelders({ limit: PAGE_LIMIT, offset });
+      const page = await listWelders({
+        limit: PAGE_LIMIT,
+        offset,
+        is_active: activeFilter === 'all' ? undefined : activeFilter === 'active',
+      });
       setWelders(page.items);
       setTotal(page.total);
     } catch (err) {
@@ -50,11 +57,24 @@ export function WeldersPage() {
     } finally {
       setLoading(false);
     }
-  }, [offset]);
+  }, [offset, activeFilter]);
 
   useEffect(() => {
     void loadWelders();
   }, [loadWelders]);
+
+  const filteredWelders = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) {
+      return welders;
+    }
+    return welders.filter(
+      (w) =>
+        w.welder_code.toLowerCase().includes(query) ||
+        w.name.toLowerCase().includes(query) ||
+        (w.qualification_reference ?? '').toLowerCase().includes(query),
+    );
+  }, [welders, search]);
 
   const openCreateModal = () => {
     setModalMode('create');
@@ -121,30 +141,59 @@ export function WeldersPage() {
         title="Certified Welders Registry"
         subtitle={`${total} registered operator${total === 1 ? '' : 's'}`}
         actions={
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-semibold text-industrial-950 transition hover:bg-amber-400"
-          >
-            <PlusIcon className="h-4 w-4" />
-            <span>Register Welder</span>
-          </button>
+          <>
+            <SearchFilterInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Filter code, name, cert..."
+              ariaLabel="Filter welders"
+            />
+            <select
+              aria-label="Filter welders by active state"
+              value={activeFilter}
+              onChange={(e) => {
+                setActiveFilter(e.target.value as 'all' | 'active' | 'inactive');
+                setOffset(0);
+              }}
+              className="rounded-md border border-canvas-border bg-white px-3 py-1.5 text-xs text-graphite focus:border-graphite focus:outline-none"
+            >
+              <option value="all">All Operators</option>
+              <option value="active">Active Only</option>
+              <option value="inactive">Inactive Only</option>
+            </select>
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="inline-flex items-center gap-1.5 rounded-md bg-graphite px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-graphite-800"
+            >
+              <PlusIcon className="h-3.5 w-3.5 text-lime" />
+              <span>Register Welder</span>
+            </button>
+          </>
         }
       >
         {loading && welders.length === 0 ? (
           <LoadingStatePanel label="Loading welder records..." />
-        ) : welders.length === 0 ? (
+        ) : filteredWelders.length === 0 ? (
           <EmptyStateCard
-            title="No Welders Registered"
-            description="Register certified welders and their qualification references before assigning them to weld joints."
-            phaseNote="Empty Registry"
+            title={
+              welders.length === 0
+                ? 'No Welders Registered'
+                : 'No Matching Welders'
+            }
+            description={
+              welders.length === 0
+                ? 'Register certified welders and their qualification references before assigning them to weld joints.'
+                : 'Adjust your search query or active-state filter.'
+            }
+            phaseNote={welders.length === 0 ? 'Empty Registry' : 'No Matches'}
             icon={<WelderIcon className="h-5 w-5" />}
           />
         ) : (
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-industrial-800 text-xs uppercase tracking-wider text-slate-400">
+                <thead className="border-b border-canvas-border text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <tr>
                     <th className="pb-3 pr-4">Welder Code</th>
                     <th className="pb-3 pr-4">Name</th>
@@ -154,21 +203,21 @@ export function WeldersPage() {
                     <th className="pb-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-industrial-800/70">
-                  {welders.map((welder) => (
-                    <tr key={welder.id}>
-                      <td className="py-3 pr-4 font-mono text-xs text-amber-300">
+                <tbody className="divide-y divide-canvas-border">
+                  {filteredWelders.map((welder) => (
+                    <tr key={welder.id} className="hover:bg-canvas/60">
+                      <td className="py-3 pr-4 font-mono text-xs font-semibold text-graphite">
                         {welder.welder_code}
                       </td>
-                      <td className="py-3 pr-4 font-medium text-white">
+                      <td className="py-3 pr-4 font-medium text-graphite">
                         {welder.name}
                       </td>
                       <td className="py-3 pr-4">
-                        <p className="font-mono text-xs text-slate-200">
+                        <p className="font-mono text-xs text-teal-ink">
                           {welder.qualification_reference ?? '—'}
                         </p>
                         {welder.qualification_details ? (
-                          <p className="mt-0.5 text-xs text-slate-400">
+                          <p className="mt-0.5 text-xs text-slate-500">
                             {welder.qualification_details}
                           </p>
                         ) : null}
@@ -179,14 +228,14 @@ export function WeldersPage() {
                           label={welder.is_active ? 'Active' : 'Inactive'}
                         />
                       </td>
-                      <td className="py-3 pr-4 text-xs text-slate-400">
+                      <td className="py-3 pr-4 font-mono text-xs text-slate-500 tabular-nums">
                         {formatDateTime(welder.updated_at)}
                       </td>
                       <td className="py-3 text-right">
                         <button
                           type="button"
                           onClick={() => openEditModal(welder)}
-                          className="rounded-lg border border-industrial-700 bg-industrial-950 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500"
+                          className="rounded-md border border-canvas-border bg-white px-3 py-1.5 text-xs font-medium text-graphite transition hover:border-graphite-600 hover:bg-canvas"
                         >
                           Edit
                         </button>
@@ -255,28 +304,28 @@ export function WeldersPage() {
               placeholder="Processes, positions, thickness/material scope..."
               rows={3}
             />
-            <label className="flex items-center gap-2.5 text-sm text-slate-200">
+            <label className="flex items-center gap-2.5 text-sm text-graphite-700">
               <input
                 type="checkbox"
                 checked={isActive}
                 onChange={(e) => setIsActive(e.target.checked)}
-                className="h-4 w-4 rounded border-industrial-700 bg-industrial-950 text-amber-500"
+                className="h-4 w-4 rounded border-canvas-strong text-graphite focus:ring-teal"
               />
               <span>Active for weld joint assignment</span>
             </label>
 
-            <div className="flex justify-end gap-2 border-t border-industrial-800 pt-4">
+            <div className="flex justify-end gap-2 border-t border-canvas-border pt-4">
               <button
                 type="button"
                 onClick={() => setModalMode(null)}
-                className="rounded-lg border border-industrial-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-industrial-800"
+                className="rounded-md border border-canvas-border px-4 py-2 text-xs font-semibold text-graphite-700 hover:bg-canvas"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-industrial-950 transition hover:bg-amber-400 disabled:opacity-50"
+                className="rounded-md bg-graphite px-4 py-2 text-xs font-semibold text-white transition hover:bg-graphite-800 disabled:opacity-50"
               >
                 {submitting
                   ? 'Saving...'

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { EmptyStateCard } from '../../components/common/EmptyStateCard';
 import { MachineIcon, PlusIcon } from '../../components/common/Icons';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -9,6 +9,7 @@ import {
   LoadingStatePanel,
   ModalDialog,
   PaginationBar,
+  SearchFilterInput,
   SectionPanel,
   formatDateShort,
 } from '../../components/office/RegistryPrimitives';
@@ -32,13 +33,13 @@ export function MachinesPage() {
   const [machines, setMachines] = useState<WeldingMachine[]>([]);
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
+  const [search, setSearch] = useState('');
+  const [activeFilter, setActiveFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null);
-  const [editingMachine, setEditingMachine] = useState<WeldingMachine | null>(
-    null,
-  );
+  const [editingMachine, setEditingMachine] = useState<WeldingMachine | null>(null);
   const [machineCode, setMachineCode] = useState('');
   const [make, setMake] = useState('');
   const [model, setModel] = useState('');
@@ -54,7 +55,11 @@ export function MachinesPage() {
     setLoading(true);
     setError(null);
     try {
-      const page = await listMachines({ limit: PAGE_LIMIT, offset });
+      const page = await listMachines({
+        limit: PAGE_LIMIT,
+        offset,
+        is_active: activeFilter === 'all' ? undefined : activeFilter === 'active',
+      });
       setMachines(page.items);
       setTotal(page.total);
     } catch (err) {
@@ -64,11 +69,25 @@ export function MachinesPage() {
     } finally {
       setLoading(false);
     }
-  }, [offset]);
+  }, [offset, activeFilter]);
 
   useEffect(() => {
     void loadMachines();
   }, [loadMachines]);
+
+  const filteredMachines = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) {
+      return machines;
+    }
+    return machines.filter(
+      (m) =>
+        m.machine_code.toLowerCase().includes(query) ||
+        m.make.toLowerCase().includes(query) ||
+        m.model.toLowerCase().includes(query) ||
+        m.machine_type.toLowerCase().includes(query),
+    );
+  }, [machines, search]);
 
   const openCreateModal = () => {
     setModalMode('create');
@@ -152,30 +171,59 @@ export function MachinesPage() {
         title="Welding Machines Registry"
         subtitle={`${total} registered machine${total === 1 ? '' : 's'}`}
         actions={
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-semibold text-industrial-950 transition hover:bg-amber-400"
-          >
-            <PlusIcon className="h-4 w-4" />
-            <span>Register Machine</span>
-          </button>
+          <>
+            <SearchFilterInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Filter code, make, model..."
+              ariaLabel="Filter machines"
+            />
+            <select
+              aria-label="Filter machines by active state"
+              value={activeFilter}
+              onChange={(e) => {
+                setActiveFilter(e.target.value as 'all' | 'active' | 'inactive');
+                setOffset(0);
+              }}
+              className="rounded-md border border-canvas-border bg-white px-3 py-1.5 text-xs text-graphite focus:border-graphite focus:outline-none"
+            >
+              <option value="all">All Machines</option>
+              <option value="active">Active Only</option>
+              <option value="inactive">Inactive Only</option>
+            </select>
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="inline-flex items-center gap-1.5 rounded-md bg-graphite px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-graphite-800"
+            >
+              <PlusIcon className="h-3.5 w-3.5 text-lime" />
+              <span>Register Machine</span>
+            </button>
+          </>
         }
       >
         {loading && machines.length === 0 ? (
           <LoadingStatePanel label="Loading welding machines..." />
-        ) : machines.length === 0 ? (
+        ) : filteredMachines.length === 0 ? (
           <EmptyStateCard
-            title="No Welding Machines Registered"
-            description="Register welding power sources with make, model, type, and calibration due dates."
-            phaseNote="Empty Registry"
+            title={
+              machines.length === 0
+                ? 'No Welding Machines Registered'
+                : 'No Matching Machines'
+            }
+            description={
+              machines.length === 0
+                ? 'Register welding power sources with make, model, type, and calibration due dates.'
+                : 'Adjust your search query or active-state filter.'
+            }
+            phaseNote={machines.length === 0 ? 'Empty Registry' : 'No Matches'}
             icon={<MachineIcon className="h-5 w-5" />}
           />
         ) : (
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-industrial-800 text-xs uppercase tracking-wider text-slate-400">
+                <thead className="border-b border-canvas-border text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <tr>
                     <th className="pb-3 pr-4">Machine Code</th>
                     <th className="pb-3 pr-4">Make & Model</th>
@@ -185,41 +233,43 @@ export function MachinesPage() {
                     <th className="pb-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-industrial-800/70">
-                  {machines.map((machine) => {
+                <tbody className="divide-y divide-canvas-border">
+                  {filteredMachines.map((machine) => {
                     const isPastDue =
                       machine.calibration_due_at !== null &&
                       new Date(machine.calibration_due_at).getTime() < Date.now();
                     return (
-                      <tr key={machine.id}>
-                        <td className="py-3 pr-4 font-mono text-xs text-amber-300">
+                      <tr key={machine.id} className="hover:bg-canvas/60">
+                        <td className="py-3 pr-4 font-mono text-xs font-semibold text-graphite">
                           {machine.machine_code}
                         </td>
                         <td className="py-3 pr-4">
-                          <p className="font-medium text-white">
+                          <p className="font-medium text-graphite">
                             {machine.make} {machine.model}
                           </p>
                           {machine.calibration_notes ? (
-                            <p className="mt-0.5 text-xs text-slate-400">
+                            <p className="mt-0.5 text-xs text-slate-500">
                               {machine.calibration_notes}
                             </p>
                           ) : null}
                         </td>
-                        <td className="py-3 pr-4 text-slate-300">
+                        <td className="py-3 pr-4 text-graphite-600">
                           {machine.machine_type}
                         </td>
                         <td className="py-3 pr-4 text-xs">
-                          <p className="font-mono text-slate-200">
+                          <p className="font-mono text-graphite-700">
                             Cert: {machine.calibration_certificate ?? '—'}
                           </p>
-                          <p
-                            className={`mt-0.5 ${
-                              isPastDue ? 'text-amber-300' : 'text-slate-400'
-                            }`}
-                          >
-                            Due: {formatDateShort(machine.calibration_due_at)}
-                            {isPastDue ? ' (Overdue)' : ''}
-                          </p>
+                          <div className="mt-1">
+                            {machine.calibration_due_at ? (
+                              <StatusBadge
+                                tone={isPastDue ? 'degraded' : 'connected'}
+                                label={`Due ${formatDateShort(machine.calibration_due_at)}${isPastDue ? ' (Overdue)' : ''}`}
+                              />
+                            ) : (
+                              <span className="text-slate-400">Due: Not scheduled</span>
+                            )}
+                          </div>
                         </td>
                         <td className="py-3 pr-4">
                           <StatusBadge
@@ -231,7 +281,7 @@ export function MachinesPage() {
                           <button
                             type="button"
                             onClick={() => openEditModal(machine)}
-                            className="rounded-lg border border-industrial-700 bg-industrial-950 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500"
+                            className="rounded-md border border-canvas-border bg-white px-3 py-1.5 text-xs font-medium text-graphite transition hover:border-graphite-600 hover:bg-canvas"
                           >
                             Edit
                           </button>
@@ -330,28 +380,28 @@ export function MachinesPage() {
               rows={2}
             />
 
-            <label className="flex items-center gap-2.5 text-sm text-slate-200">
+            <label className="flex items-center gap-2.5 text-sm text-graphite-700">
               <input
                 type="checkbox"
                 checked={isActive}
                 onChange={(e) => setIsActive(e.target.checked)}
-                className="h-4 w-4 rounded border-industrial-700 bg-industrial-950 text-amber-500"
+                className="h-4 w-4 rounded border-canvas-strong text-graphite focus:ring-teal"
               />
               <span>Active for weld joint assignment</span>
             </label>
 
-            <div className="flex justify-end gap-2 border-t border-industrial-800 pt-4">
+            <div className="flex justify-end gap-2 border-t border-canvas-border pt-4">
               <button
                 type="button"
                 onClick={() => setModalMode(null)}
-                className="rounded-lg border border-industrial-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-industrial-800"
+                className="rounded-md border border-canvas-border px-4 py-2 text-xs font-semibold text-graphite-700 hover:bg-canvas"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-industrial-950 transition hover:bg-amber-400 disabled:opacity-50"
+                className="rounded-md bg-graphite px-4 py-2 text-xs font-semibold text-white transition hover:bg-graphite-800 disabled:opacity-50"
               >
                 {submitting
                   ? 'Saving...'

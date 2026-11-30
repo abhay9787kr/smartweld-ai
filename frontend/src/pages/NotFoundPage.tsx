@@ -2,27 +2,27 @@ import { Link } from 'react-router-dom';
 
 export function NotFoundPage() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-industrial-950 px-4 text-center text-slate-100">
-      <p className="font-mono text-sm font-semibold uppercase tracking-widest text-amber-400">
+    <div className="sw-engineering-grid flex min-h-screen flex-col items-center justify-center bg-canvas px-4 text-center text-graphite">
+      <p className="rounded-md border border-canvas-border bg-white px-3 py-1 font-mono text-xs font-semibold uppercase tracking-widest text-graphite-700">
         404 • Route Not Found
       </p>
-      <h1 className="mt-2 text-2xl font-bold text-white sm:text-3xl">
-        SmartWeld AI Interface Unavailable
+      <h1 className="mt-4 text-2xl font-semibold tracking-tight text-graphite sm:text-3xl">
+        SmartWeld AI View Not Available
       </h1>
-      <p className="mt-2 max-w-md text-sm text-slate-400">
-        The requested route does not exist in this Phase 1 foundation. Select
-        either the Central Office Dashboard or the Demo Welding Station below.
+      <p className="mt-2 max-w-md text-sm text-graphite-600">
+        The requested path does not match an active workspace. Return to the
+        Central Office Dashboard or open the Shop-Floor Demo Terminal.
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
         <Link
           to="/office"
-          className="rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-industrial-950 transition hover:bg-amber-400"
+          className="rounded-md bg-graphite px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-graphite-800"
         >
           Go to Central Office
         </Link>
         <Link
           to="/station/demo"
-          className="rounded-lg border border-industrial-700 bg-industrial-900 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-slate-500"
+          className="rounded-md border border-canvas-border bg-white px-4 py-2.5 text-sm font-semibold text-graphite transition hover:border-graphite-600"
         >
           Open Demo Station
         </Link>

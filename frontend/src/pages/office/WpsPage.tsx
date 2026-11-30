@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { EmptyStateCard } from '../../components/common/EmptyStateCard';
 import { PlusIcon, WpsIcon } from '../../components/common/Icons';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -9,6 +9,7 @@ import {
   LoadingStatePanel,
   ModalDialog,
   PaginationBar,
+  SearchFilterInput,
   SectionPanel,
 } from '../../components/office/RegistryPrimitives';
 import { createWps, listWps, updateWps } from '../../services/registryService';
@@ -31,6 +32,8 @@ export function WpsPage() {
   const [wpsList, setWpsList] = useState<WPS[]>([]);
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
+  const [search, setSearch] = useState('');
+  const [approvalFilter, setApprovalFilter] = useState<'all' | 'approved' | 'unapproved'>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -59,7 +62,12 @@ export function WpsPage() {
     setLoading(true);
     setError(null);
     try {
-      const page = await listWps({ limit: PAGE_LIMIT, offset });
+      const page = await listWps({
+        limit: PAGE_LIMIT,
+        offset,
+        is_approved:
+          approvalFilter === 'all' ? undefined : approvalFilter === 'approved',
+      });
       setWpsList(page.items);
       setTotal(page.total);
     } catch (err) {
@@ -69,11 +77,24 @@ export function WpsPage() {
     } finally {
       setLoading(false);
     }
-  }, [offset]);
+  }, [offset, approvalFilter]);
 
   useEffect(() => {
     void loadWps();
   }, [loadWps]);
+
+  const filteredWps = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) {
+      return wpsList;
+    }
+    return wpsList.filter(
+      (w) =>
+        w.wps_code.toLowerCase().includes(query) ||
+        w.welding_process.toLowerCase().includes(query) ||
+        w.base_material.toLowerCase().includes(query),
+    );
+  }, [wpsList, search]);
 
   const openCreateModal = () => {
     setModalMode('create');
@@ -203,32 +224,61 @@ export function WpsPage() {
 
       <SectionPanel
         title="Welding Procedure Specifications (WPS)"
-        subtitle={`${total} specification${total === 1 ? '' : 's'} • Configurable units and parameter bounds`}
+        subtitle={`${total} specification${total === 1 ? '' : 's'} • Engineering-defined parameter limits and units`}
         actions={
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-semibold text-industrial-950 transition hover:bg-amber-400"
-          >
-            <PlusIcon className="h-4 w-4" />
-            <span>Create WPS</span>
-          </button>
+          <>
+            <SearchFilterInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Filter code, process, steel..."
+              ariaLabel="Filter WPS specifications"
+            />
+            <select
+              aria-label="Filter WPS by approval status"
+              value={approvalFilter}
+              onChange={(e) => {
+                setApprovalFilter(e.target.value as 'all' | 'approved' | 'unapproved');
+                setOffset(0);
+              }}
+              className="rounded-md border border-canvas-border bg-white px-3 py-1.5 text-xs text-graphite focus:border-graphite focus:outline-none"
+            >
+              <option value="all">All Procedures</option>
+              <option value="approved">Approved Only</option>
+              <option value="unapproved">Unapproved Only</option>
+            </select>
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="inline-flex items-center gap-1.5 rounded-md bg-graphite px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-graphite-800"
+            >
+              <PlusIcon className="h-3.5 w-3.5 text-lime" />
+              <span>Create WPS</span>
+            </button>
+          </>
         }
       >
         {loading && wpsList.length === 0 ? (
           <LoadingStatePanel label="Loading WPS records..." />
-        ) : wpsList.length === 0 ? (
+        ) : filteredWps.length === 0 ? (
           <EmptyStateCard
-            title="No WPS Specifications Registered"
-            description="Create engineering-authored Welding Procedure Specifications with explicit material, thickness range, and parameter limits."
-            phaseNote="Empty Registry"
+            title={
+              wpsList.length === 0
+                ? 'No WPS Specifications Registered'
+                : 'No Matching WPS Records'
+            }
+            description={
+              wpsList.length === 0
+                ? 'Create engineering-authored Welding Procedure Specifications with explicit material, thickness range, and parameter limits.'
+                : 'Adjust your search query or approval filter.'
+            }
+            phaseNote={wpsList.length === 0 ? 'Empty Registry' : 'No Matches'}
             icon={<WpsIcon className="h-5 w-5" />}
           />
         ) : (
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-industrial-800 text-xs uppercase tracking-wider text-slate-400">
+                <thead className="border-b border-canvas-border text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <tr>
                     <th className="pb-3 pr-4">WPS Code</th>
                     <th className="pb-3 pr-4">Process & Material</th>
@@ -238,26 +288,26 @@ export function WpsPage() {
                     <th className="pb-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-industrial-800/70">
-                  {wpsList.map((wps) => (
-                    <tr key={wps.id}>
+                <tbody className="divide-y divide-canvas-border">
+                  {filteredWps.map((wps) => (
+                    <tr key={wps.id} className="hover:bg-canvas/60">
                       <td className="py-3 pr-4">
-                        <p className="font-mono text-xs text-amber-300">
+                        <p className="font-mono text-xs font-semibold text-graphite">
                           {wps.wps_code}
                         </p>
-                        <p className="text-xs text-slate-400">{wps.revision}</p>
+                        <p className="text-xs text-slate-500">{wps.revision}</p>
                       </td>
                       <td className="py-3 pr-4">
-                        <p className="font-medium text-white">
+                        <p className="font-medium text-graphite">
                           {wps.welding_process} • {wps.base_material}
                         </p>
                         {wps.filler_material ? (
-                          <p className="text-xs text-slate-400">
+                          <p className="text-xs text-slate-500">
                             Filler: {wps.filler_material}
                           </p>
                         ) : null}
                       </td>
-                      <td className="py-3 pr-4 font-mono text-xs text-slate-200">
+                      <td className="py-3 pr-4 font-mono text-xs text-graphite-700 tabular-nums">
                         {wps.thickness_min_mm} – {wps.thickness_max_mm} mm
                       </td>
                       <td className="py-3 pr-4">
@@ -271,7 +321,7 @@ export function WpsPage() {
                           ) : null}
                         </div>
                       </td>
-                      <td className="py-3 pr-4 font-mono text-xs text-slate-300">
+                      <td className="py-3 pr-4 font-mono text-xs text-graphite-600 tabular-nums">
                         {Object.keys(wps.parameter_limits).length} configured
                       </td>
                       <td className="py-3 text-right">
@@ -279,14 +329,14 @@ export function WpsPage() {
                           <button
                             type="button"
                             onClick={() => setDetailWps(wps)}
-                            className="rounded-lg border border-industrial-700 bg-industrial-950 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500"
+                            className="rounded-md border border-canvas-border bg-white px-3 py-1.5 text-xs font-medium text-graphite transition hover:border-graphite-600 hover:bg-canvas"
                           >
                             View
                           </button>
                           <button
                             type="button"
                             onClick={() => openEditModal(wps)}
-                            className="rounded-lg border border-industrial-700 bg-industrial-950 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500"
+                            className="rounded-md border border-canvas-border bg-white px-3 py-1.5 text-xs font-medium text-graphite transition hover:border-graphite-600 hover:bg-canvas"
                           >
                             Edit
                           </button>
@@ -331,40 +381,40 @@ export function WpsPage() {
             </div>
 
             <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border border-industrial-800 bg-industrial-950 p-3">
-                <dt className="text-xs uppercase text-slate-400">
+              <div className="rounded-md border border-canvas-border bg-canvas/50 p-3">
+                <dt className="text-[11px] font-semibold uppercase text-slate-500">
                   Thickness Range
                 </dt>
-                <dd className="mt-1 font-mono text-slate-100">
+                <dd className="mt-1 font-mono text-graphite tabular-nums">
                   {detailWps.thickness_min_mm} – {detailWps.thickness_max_mm} mm
                 </dd>
               </div>
-              <div className="rounded-lg border border-industrial-800 bg-industrial-950 p-3">
-                <dt className="text-xs uppercase text-slate-400">
+              <div className="rounded-md border border-canvas-border bg-canvas/50 p-3">
+                <dt className="text-[11px] font-semibold uppercase text-slate-500">
                   Filler Material
                 </dt>
-                <dd className="mt-1 text-slate-100">
+                <dd className="mt-1 text-graphite">
                   {detailWps.filler_material ?? '—'}
                 </dd>
               </div>
             </dl>
 
             {detailWps.material_notes ? (
-              <div className="rounded-lg border border-industrial-800 bg-industrial-950 p-3">
-                <p className="text-xs uppercase text-slate-400">
+              <div className="rounded-md border border-canvas-border bg-canvas/50 p-3">
+                <p className="text-[11px] font-semibold uppercase text-slate-500">
                   Material Notes
                 </p>
-                <p className="mt-1 text-slate-200">{detailWps.material_notes}</p>
+                <p className="mt-1 text-graphite-700">{detailWps.material_notes}</p>
               </div>
             ) : null}
 
             <div>
-              <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Configured Parameter Limits
               </h4>
-              <div className="overflow-x-auto rounded-lg border border-industrial-800">
+              <div className="overflow-x-auto rounded-md border border-canvas-border">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-industrial-800 bg-industrial-950 text-slate-400">
+                  <thead className="border-b border-canvas-border bg-canvas text-slate-500">
                     <tr>
                       <th className="px-3 py-2">Parameter</th>
                       <th className="px-3 py-2">Unit</th>
@@ -372,20 +422,20 @@ export function WpsPage() {
                       <th className="px-3 py-2">Max</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-industrial-800">
+                  <tbody className="divide-y divide-canvas-border">
                     {Object.entries(detailWps.parameter_limits).map(
                       ([paramName, spec]) => (
                         <tr key={paramName}>
-                          <td className="px-3 py-2 font-mono text-cyan-300">
+                          <td className="px-3 py-2 font-mono font-medium text-teal-ink">
                             {paramName}
                           </td>
-                          <td className="px-3 py-2 font-mono text-slate-300">
+                          <td className="px-3 py-2 font-mono text-graphite-600">
                             {spec.unit}
                           </td>
-                          <td className="px-3 py-2 font-mono text-slate-100">
+                          <td className="px-3 py-2 font-mono text-graphite tabular-nums">
                             {spec.min}
                           </td>
-                          <td className="px-3 py-2 font-mono text-slate-100">
+                          <td className="px-3 py-2 font-mono text-graphite tabular-nums">
                             {spec.max}
                           </td>
                         </tr>
@@ -406,7 +456,7 @@ export function WpsPage() {
               ? 'Create Welding Procedure Specification'
               : `Edit WPS • ${editingWps?.wps_code ?? ''}`
           }
-          subtitle="Enter explicit engineering limits and units — no defaults are fabricated."
+          subtitle="Enter explicit engineering limits and units — no universal limits are invented."
           onClose={() => setModalMode(null)}
         >
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
@@ -490,13 +540,13 @@ export function WpsPage() {
               rows={2}
             />
 
-            <div className="space-y-3 rounded-lg border border-industrial-800 bg-industrial-950/60 p-4">
+            <div className="space-y-3 rounded-md border border-canvas-border bg-canvas/50 p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-                    Parameter Limits <span className="text-amber-400">*</span>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-graphite">
+                    Parameter Limits <span className="text-red-600">*</span>
                   </p>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-slate-500">
                     Specify parameter name, unit, minimum, and maximum.
                   </p>
                 </div>
@@ -505,7 +555,7 @@ export function WpsPage() {
                   onClick={() =>
                     setParamRows((prev) => [...prev, createEmptyParameterRow()])
                   }
-                  className="rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-2.5 py-1 text-xs font-semibold text-cyan-300 hover:bg-cyan-500/20"
+                  className="rounded-md border border-teal/50 bg-teal-soft px-2.5 py-1 text-xs font-semibold text-teal-ink hover:bg-teal/20"
                 >
                   + Add Parameter
                 </button>
@@ -514,7 +564,7 @@ export function WpsPage() {
               {paramRows.map((row, idx) => (
                 <div
                   key={idx}
-                  className="grid grid-cols-1 gap-2 rounded-lg border border-industrial-800 bg-industrial-900 p-3 sm:grid-cols-12"
+                  className="grid grid-cols-1 gap-2 rounded-md border border-canvas-border bg-white p-3 sm:grid-cols-12"
                 >
                   <div className="sm:col-span-4">
                     <FormInput
@@ -561,7 +611,7 @@ export function WpsPage() {
                       onClick={() =>
                         setParamRows((prev) => prev.filter((_, i) => i !== idx))
                       }
-                      className="w-full rounded-lg border border-industrial-700 px-2 py-2 text-xs text-slate-300 hover:border-rose-500/50 hover:text-rose-300 disabled:opacity-40"
+                      className="w-full rounded-md border border-canvas-border px-2 py-2 text-xs text-graphite-600 hover:border-red-300 hover:text-red-700 disabled:opacity-40"
                     >
                       Remove
                     </button>
@@ -571,38 +621,38 @@ export function WpsPage() {
             </div>
 
             <div className="flex flex-wrap gap-6">
-              <label className="flex items-center gap-2 text-sm text-slate-200">
+              <label className="flex items-center gap-2 text-sm text-graphite-700">
                 <input
                   type="checkbox"
                   checked={isApproved}
                   onChange={(e) => setIsApproved(e.target.checked)}
-                  className="h-4 w-4 rounded border-industrial-700 bg-industrial-950 text-amber-500"
+                  className="h-4 w-4 rounded border-canvas-strong text-graphite focus:ring-teal"
                 />
                 <span>Engineering approved</span>
               </label>
-              <label className="flex items-center gap-2 text-sm text-slate-200">
+              <label className="flex items-center gap-2 text-sm text-graphite-700">
                 <input
                   type="checkbox"
                   checked={isActive}
                   onChange={(e) => setIsActive(e.target.checked)}
-                  className="h-4 w-4 rounded border-industrial-700 bg-industrial-950 text-amber-500"
+                  className="h-4 w-4 rounded border-canvas-strong text-graphite focus:ring-teal"
                 />
                 <span>Active for joint assignment</span>
               </label>
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-industrial-800 pt-4">
+            <div className="flex justify-end gap-2 border-t border-canvas-border pt-4">
               <button
                 type="button"
                 onClick={() => setModalMode(null)}
-                className="rounded-lg border border-industrial-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-industrial-800"
+                className="rounded-md border border-canvas-border px-4 py-2 text-xs font-semibold text-graphite-700 hover:bg-canvas"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-industrial-950 transition hover:bg-amber-400 disabled:opacity-50"
+                className="rounded-md bg-graphite px-4 py-2 text-xs font-semibold text-white transition hover:bg-graphite-800 disabled:opacity-50"
               >
                 {submitting
                   ? 'Saving...'

@@ -64,18 +64,22 @@ export function BackendStatusIndicator({
         tone={config.tone}
         label={config.label}
         highContrast={highContrast}
+        darkSurface={highContrast}
+        livePulse={snapshot.state === 'ready'}
       />
       <button
         type="button"
         onClick={onRefresh}
         disabled={isRefreshing}
         aria-label="Refresh backend connection status"
-        className={`inline-flex items-center justify-center rounded-lg border border-industrial-700 bg-industrial-800 text-slate-200 transition hover:border-slate-500 hover:bg-industrial-700 disabled:opacity-50 ${
-          highContrast ? 'min-h-[44px] min-w-[44px] px-3' : 'h-8 w-8'
+        className={`inline-flex items-center justify-center rounded-md border transition disabled:opacity-50 ${
+          highContrast
+            ? 'min-h-[44px] min-w-[44px] border-2 border-graphite-700 bg-graphite-800 px-3 text-white hover:border-teal'
+            : 'h-8 w-8 border-canvas-border bg-white text-graphite-700 hover:border-graphite-600 hover:bg-canvas-subtle'
         }`}
       >
         <RefreshIcon
-          className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`}
+          className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
         />
       </button>
     </div>

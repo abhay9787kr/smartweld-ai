@@ -12,26 +12,26 @@ interface EmptyStateCardProps {
 export function EmptyStateCard({
   title,
   description,
-  phaseNote = 'Phase 1 Foundation — No Active Data',
+  phaseNote = 'No Records Found',
   icon,
   action,
 }: EmptyStateCardProps) {
   return (
     <section
       aria-label={title}
-      className="flex flex-col items-start justify-between gap-4 rounded-xl border border-dashed border-industrial-700 bg-industrial-900/70 p-6 sm:p-8"
+      className="sw-engineering-grid flex flex-col items-start justify-between gap-4 rounded-lg border border-dashed border-canvas-strong bg-canvas/70 p-6 sm:p-8"
     >
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
           {icon ? (
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-industrial-700 bg-industrial-800 text-amber-400">
+            <div className="flex h-10 w-10 items-center justify-center rounded-md border border-canvas-border bg-white text-graphite">
               {icon}
             </div>
           ) : null}
           <StatusBadge tone="neutral" label={phaseNote} />
         </div>
-        <h2 className="text-lg font-semibold text-slate-100">{title}</h2>
-        <p className="max-w-2xl text-sm leading-relaxed text-slate-400">
+        <h2 className="text-base font-semibold text-graphite">{title}</h2>
+        <p className="max-w-2xl text-sm leading-relaxed text-graphite-600">
           {description}
         </p>
       </div>

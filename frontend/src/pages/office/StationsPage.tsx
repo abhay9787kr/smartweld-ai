@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { EmptyStateCard } from '../../components/common/EmptyStateCard';
 import { PlusIcon, StationIcon } from '../../components/common/Icons';
@@ -9,6 +9,7 @@ import {
   LoadingStatePanel,
   ModalDialog,
   PaginationBar,
+  SearchFilterInput,
   SectionPanel,
   formatDateTime,
 } from '../../components/office/RegistryPrimitives';
@@ -25,6 +26,8 @@ export function StationsPage() {
   const [stations, setStations] = useState<WeldingStation[]>([]);
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
+  const [search, setSearch] = useState('');
+  const [enabledFilter, setEnabledFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,7 +44,12 @@ export function StationsPage() {
     setLoading(true);
     setError(null);
     try {
-      const page = await listStations({ limit: PAGE_LIMIT, offset });
+      const page = await listStations({
+        limit: PAGE_LIMIT,
+        offset,
+        is_enabled:
+          enabledFilter === 'all' ? undefined : enabledFilter === 'enabled',
+      });
       setStations(page.items);
       setTotal(page.total);
     } catch (err) {
@@ -51,11 +59,24 @@ export function StationsPage() {
     } finally {
       setLoading(false);
     }
-  }, [offset]);
+  }, [offset, enabledFilter]);
 
   useEffect(() => {
     void loadStations();
   }, [loadStations]);
+
+  const filteredStations = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) {
+      return stations;
+    }
+    return stations.filter(
+      (s) =>
+        s.station_code.toLowerCase().includes(query) ||
+        s.name.toLowerCase().includes(query) ||
+        s.location.toLowerCase().includes(query),
+    );
+  }, [stations, search]);
 
   const openCreateModal = () => {
     setModalMode('create');
@@ -110,10 +131,18 @@ export function StationsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-        Workstation registration records administrative configuration only. A
-        station is never marked connected unless a genuine heartbeat timestamp
-        exists in <span className="font-mono">last_seen_at</span>.
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+        <p>
+          Station registration stores administrative topology only. No station
+          is marked connected unless an authentic heartbeat exists in{' '}
+          <span className="font-mono font-semibold">last_seen_at</span>.
+        </p>
+        <Link
+          to="/station/demo"
+          className="font-semibold text-graphite underline decoration-amber-400 underline-offset-2 hover:text-teal-ink"
+        >
+          Open Operator Terminal →
+        </Link>
       </div>
 
       {error ? (
@@ -125,18 +154,31 @@ export function StationsPage() {
         subtitle={`${total} registered workstation${total === 1 ? '' : 's'}`}
         actions={
           <>
-            <Link
-              to="/station/demo"
-              className="inline-flex items-center rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20"
+            <SearchFilterInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Filter code, name, bay..."
+              ariaLabel="Filter stations"
+            />
+            <select
+              aria-label="Filter stations by enabled state"
+              value={enabledFilter}
+              onChange={(e) => {
+                setEnabledFilter(e.target.value as 'all' | 'enabled' | 'disabled');
+                setOffset(0);
+              }}
+              className="rounded-md border border-canvas-border bg-white px-3 py-1.5 text-xs text-graphite focus:border-graphite focus:outline-none"
             >
-              Demo Terminal →
-            </Link>
+              <option value="all">All States</option>
+              <option value="enabled">Enabled Only</option>
+              <option value="disabled">Disabled Only</option>
+            </select>
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3.5 py-2 text-xs font-semibold text-industrial-950 transition hover:bg-amber-400"
+              className="inline-flex items-center gap-1.5 rounded-md bg-graphite px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-graphite-800"
             >
-              <PlusIcon className="h-4 w-4" />
+              <PlusIcon className="h-3.5 w-3.5 text-lime" />
               <span>Register Station</span>
             </button>
           </>
@@ -144,18 +186,26 @@ export function StationsPage() {
       >
         {loading && stations.length === 0 ? (
           <LoadingStatePanel label="Loading registered welding stations..." />
-        ) : stations.length === 0 ? (
+        ) : filteredStations.length === 0 ? (
           <EmptyStateCard
-            title="0 Welding Stations Registered"
-            description="Register shop-floor welding stations here so weld joints can be assigned to bays and workstations. Registered units start without a heartbeat until edge telemetry is connected."
-            phaseNote="Empty Registry"
+            title={
+              stations.length === 0
+                ? '0 Welding Stations Registered'
+                : 'No Matching Stations'
+            }
+            description={
+              stations.length === 0
+                ? 'Register shop-floor welding stations here so weld joints can be assigned to bays and workstations.'
+                : 'Adjust your search query or enabled-state filter.'
+            }
+            phaseNote={stations.length === 0 ? 'Empty Registry' : 'No Matches'}
             icon={<StationIcon className="h-5 w-5" />}
           />
         ) : (
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-industrial-800 text-xs uppercase tracking-wider text-slate-400">
+                <thead className="border-b border-canvas-border text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   <tr>
                     <th className="pb-3 pr-4">Station Code</th>
                     <th className="pb-3 pr-4">Name</th>
@@ -165,16 +215,16 @@ export function StationsPage() {
                     <th className="pb-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-industrial-800/70">
-                  {stations.map((station) => (
-                    <tr key={station.id}>
-                      <td className="py-3 pr-4 font-mono text-xs text-amber-300">
+                <tbody className="divide-y divide-canvas-border">
+                  {filteredStations.map((station) => (
+                    <tr key={station.id} className="hover:bg-canvas/60">
+                      <td className="py-3 pr-4 font-mono text-xs font-semibold text-graphite">
                         {station.station_code}
                       </td>
-                      <td className="py-3 pr-4 font-medium text-white">
+                      <td className="py-3 pr-4 font-medium text-graphite">
                         {station.name}
                       </td>
-                      <td className="py-3 pr-4 text-slate-300">
+                      <td className="py-3 pr-4 text-graphite-600">
                         {station.location}
                       </td>
                       <td className="py-3 pr-4">
@@ -186,8 +236,12 @@ export function StationsPage() {
                       <td className="py-3 pr-4">
                         {station.last_seen_at ? (
                           <div className="space-y-1">
-                            <StatusBadge tone="connected" label="Heartbeat Recorded" />
-                            <p className="font-mono text-[11px] text-slate-400">
+                            <StatusBadge
+                              tone="connected"
+                              label="Heartbeat Recorded"
+                              livePulse
+                            />
+                            <p className="font-mono text-[11px] text-slate-500 tabular-nums">
                               {formatDateTime(station.last_seen_at)}
                             </p>
                           </div>
@@ -202,7 +256,7 @@ export function StationsPage() {
                         <button
                           type="button"
                           onClick={() => openEditModal(station)}
-                          className="rounded-lg border border-industrial-700 bg-industrial-950 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500"
+                          className="rounded-md border border-canvas-border bg-white px-3 py-1.5 text-xs font-medium text-graphite transition hover:border-graphite-600 hover:bg-canvas"
                         >
                           Edit
                         </button>
@@ -264,28 +318,28 @@ export function StationsPage() {
               required
               maxLength={200}
             />
-            <label className="flex items-center gap-2.5 text-sm text-slate-200">
+            <label className="flex items-center gap-2.5 text-sm text-graphite-700">
               <input
                 type="checkbox"
                 checked={isEnabled}
                 onChange={(e) => setIsEnabled(e.target.checked)}
-                className="h-4 w-4 rounded border-industrial-700 bg-industrial-950 text-amber-500 focus:ring-amber-400"
+                className="h-4 w-4 rounded border-canvas-strong text-graphite focus:ring-teal"
               />
               <span>Station administratively enabled</span>
             </label>
 
-            <div className="flex justify-end gap-2 border-t border-industrial-800 pt-4">
+            <div className="flex justify-end gap-2 border-t border-canvas-border pt-4">
               <button
                 type="button"
                 onClick={() => setModalMode(null)}
-                className="rounded-lg border border-industrial-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-industrial-800"
+                className="rounded-md border border-canvas-border px-4 py-2 text-xs font-semibold text-graphite-700 hover:bg-canvas"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-industrial-950 transition hover:bg-amber-400 disabled:opacity-50"
+                className="rounded-md bg-graphite px-4 py-2 text-xs font-semibold text-white transition hover:bg-graphite-800 disabled:opacity-50"
               >
                 {submitting
                   ? 'Saving...'
