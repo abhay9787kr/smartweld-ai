@@ -9,8 +9,10 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
+import app.models  # noqa: F401
 from app.core.config import Settings
-from app.database.session import get_db
+from app.database.base import Base
+from app.database.session import enable_sqlite_foreign_keys, get_db
 from app.main import create_app
 
 
@@ -30,18 +32,21 @@ def test_settings() -> Settings:
 
 @pytest.fixture()
 def sqlite_session() -> Generator[Session, None, None]:
-    """Create an isolated in-memory SQLite session for DB probe testing."""
+    """Create an isolated in-memory SQLite session with all registry tables."""
     engine = create_engine(
         "sqlite+pysqlite:///:memory:",
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
+    enable_sqlite_foreign_keys(engine)
+    Base.metadata.create_all(bind=engine)
     TestingSessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
     session = TestingSessionLocal()
     try:
         yield session
     finally:
         session.close()
+        Base.metadata.drop_all(bind=engine)
         engine.dispose()
 
 

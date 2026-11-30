@@ -34,7 +34,17 @@ cd backend
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+alembic upgrade head
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+Inspect or create Alembic migrations:
+```bash
+cd backend
+.venv/bin/alembic current
+.venv/bin/alembic history
+.venv/bin/alembic revision --autogenerate -m "describe change"
+.venv/bin/alembic upgrade head
 ```
 
 Verify endpoints:

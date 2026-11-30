@@ -7,6 +7,7 @@ import {
 import {
   CloseIcon,
   InspectionIcon,
+  MachineIcon,
   MenuIcon,
   OverviewIcon,
   ReportsIcon,
@@ -14,6 +15,8 @@ import {
   ShipJointIcon,
   StationIcon,
   TraceabilityIcon,
+  WelderIcon,
+  WpsIcon,
 } from '../components/common/Icons';
 import type { OfficeNavItem, OfficeSectionId } from '../types/office';
 
@@ -26,28 +29,49 @@ const OFFICE_NAV_ITEMS: NavEntry[] = [
     id: 'overview',
     label: 'Overview',
     path: '/office',
-    description: 'Centralized platform summary and real server readiness.',
+    description: 'Centralized platform summary, registry totals, and server readiness.',
     icon: <OverviewIcon className="h-4 w-4" />,
-  },
-  {
-    id: 'stations',
-    label: 'Welding Stations',
-    path: '/office/stations',
-    description: 'Connected workstation registry and telemetry status.',
-    icon: <StationIcon className="h-4 w-4" />,
   },
   {
     id: 'ships-joints',
     label: 'Ships & Joints',
     path: '/office/ships-joints',
-    description: 'Hull structures, blocks, and weld joint registry.',
+    description: 'Vessel projects, structural weld joints, and inspector decisions.',
     icon: <ShipJointIcon className="h-4 w-4" />,
+  },
+  {
+    id: 'stations',
+    label: 'Welding Stations',
+    path: '/office/stations',
+    description: 'Registered shop-floor stations and authentic heartbeat state.',
+    icon: <StationIcon className="h-4 w-4" />,
+  },
+  {
+    id: 'welders',
+    label: 'Welders',
+    path: '/office/welders',
+    description: 'Certified welding operators and qualification references.',
+    icon: <WelderIcon className="h-4 w-4" />,
+  },
+  {
+    id: 'machines',
+    label: 'Machines',
+    path: '/office/machines',
+    description: 'Welding power sources and calibration schedules.',
+    icon: <MachineIcon className="h-4 w-4" />,
+  },
+  {
+    id: 'wps',
+    label: 'WPS Procedures',
+    path: '/office/wps',
+    description: 'Welding Procedure Specifications and configurable parameter limits.',
+    icon: <WpsIcon className="h-4 w-4" />,
   },
   {
     id: 'ai-inspection',
     label: 'AI Inspection',
     path: '/office/ai-inspection',
-    description: 'Automated visual weld inspection queue and decisions.',
+    description: 'Automated visual weld inspection queue (pending future phase).',
     icon: <InspectionIcon className="h-4 w-4" />,
   },
   {
@@ -68,12 +92,15 @@ const OFFICE_NAV_ITEMS: NavEntry[] = [
     id: 'settings',
     label: 'Settings',
     path: '/office/settings',
-    description: 'Central server connection settings and Phase 1 status.',
+    description: 'Central server connection settings and current platform scope.',
     icon: <SettingsIcon className="h-4 w-4" />,
   },
 ];
 
 function resolveActiveSection(pathname: string): OfficeNavItem {
+  if (pathname.startsWith('/office/ships') || pathname.startsWith('/office/joints')) {
+    return OFFICE_NAV_ITEMS[1];
+  }
   const matched = OFFICE_NAV_ITEMS.slice(1).find((item) =>
     pathname.startsWith(item.path),
   );
@@ -95,7 +122,7 @@ export function OfficeLayout() {
           end={item.id === 'overview'}
           onClick={onNavigate}
           className={({ isActive }) =>
-            `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+            `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${
               isActive
                 ? 'border border-amber-500/40 bg-amber-500/10 text-amber-300'
                 : 'border border-transparent text-slate-300 hover:bg-industrial-800/80 hover:text-white'
@@ -112,9 +139,9 @@ export function OfficeLayout() {
   return (
     <div className="min-h-screen bg-industrial-950 text-slate-100 lg:flex">
       {/* Desktop sidebar */}
-      <aside className="hidden w-72 shrink-0 flex-col justify-between border-r border-industrial-800 bg-industrial-900/95 p-5 lg:flex">
+      <aside className="hidden w-72 shrink-0 flex-col justify-between overflow-y-auto border-r border-industrial-800 bg-industrial-900/95 p-5 lg:sticky lg:top-0 lg:flex lg:h-screen">
         <div>
-          <div className="border-b border-industrial-800 pb-5">
+          <div className="border-b border-industrial-800 pb-4">
             <div className="flex items-center gap-2.5">
               <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-amber-500 font-mono text-sm font-bold text-industrial-950">
                 SW
@@ -130,10 +157,10 @@ export function OfficeLayout() {
             </div>
           </div>
 
-          <div className="mt-5">{renderNavLinks()}</div>
+          <div className="mt-4">{renderNavLinks()}</div>
         </div>
 
-        <div className="space-y-3 border-t border-industrial-800 pt-4">
+        <div className="mt-4 space-y-2.5 border-t border-industrial-800 pt-4">
           <div className="rounded-lg border border-industrial-700/80 bg-industrial-950/80 p-3">
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
               Workstation Preview
@@ -143,13 +170,13 @@ export function OfficeLayout() {
             </p>
             <Link
               to="/station/demo"
-              className="mt-3 inline-flex w-full items-center justify-center rounded-md border border-cyan-500/40 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20"
+              className="mt-2.5 inline-flex w-full items-center justify-center rounded-md border border-cyan-500/40 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20"
             >
               Open Demo Station →
             </Link>
           </div>
           <p className="text-[11px] text-slate-500">
-            Phase 1 Foundation • Local Monorepo
+            Core Registry Active • Local Monorepo
           </p>
         </div>
       </aside>
@@ -166,7 +193,7 @@ export function OfficeLayout() {
             className="fixed inset-0 bg-black/70"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative z-10 flex w-72 max-w-[85vw] flex-col justify-between border-r border-industrial-800 bg-industrial-900 p-5">
+          <div className="relative z-10 flex w-72 max-w-[85vw] flex-col justify-between overflow-y-auto border-r border-industrial-800 bg-industrial-900 p-5">
             <div>
               <div className="flex items-center justify-between border-b border-industrial-800 pb-4">
                 <span className="text-sm font-bold text-white">
@@ -188,7 +215,7 @@ export function OfficeLayout() {
             <Link
               to="/station/demo"
               onClick={() => setMobileMenuOpen(false)}
-              className="inline-flex w-full items-center justify-center rounded-md border border-cyan-500/40 bg-cyan-500/10 px-3 py-2.5 text-xs font-semibold text-cyan-300"
+              className="mt-4 inline-flex w-full items-center justify-center rounded-md border border-cyan-500/40 bg-cyan-500/10 px-3 py-2.5 text-xs font-semibold text-cyan-300"
             >
               Open Demo Station →
             </Link>
@@ -230,7 +257,14 @@ export function OfficeLayout() {
         </header>
 
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <Outlet context={{ snapshot, isRefreshing, refresh, activeSection: activeSection.id as OfficeSectionId }} />
+          <Outlet
+            context={{
+              snapshot,
+              isRefreshing,
+              refresh,
+              activeSection: activeSection.id as OfficeSectionId,
+            }}
+          />
         </main>
       </div>
     </div>

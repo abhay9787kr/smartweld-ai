@@ -1,4 +1,4 @@
-# SmartWeld AI — Architecture & Phase 1 Boundaries
+# SmartWeld AI — Architecture & Core Registry Domain
 
 ## System Topology
 
@@ -14,42 +14,49 @@ SmartWeld AI follows a **centralized hub-and-spoke architecture**:
                   v
 +-----------------------------------+
 |  Central Office Server (FastAPI)  |
-|  - /api/v1/health/live            |
-|  - /api/v1/health/ready           |
+|  - /api/v1/health/{live,ready}    |
+|  - /api/v1/{ships,stations,...}   |
 |  - Structured JSON Logging        |
 |  - Centralized Exception Handlers |
 +-----------------+-----------------+
-                  | SQLAlchemy 2.x + psycopg
+                  | SQLAlchemy 2.x + Alembic + psycopg
                   v
 +-----------------------------------+
 |  PostgreSQL 16 (Docker Volume)    |
 |  - Bound to 127.0.0.1:5432        |
-|  - Persistent volume: pgdata      |
+|  - Persistent volume: smartweld_pgdata
 +-----------------------------------+
 ```
 
-## Backend Modularity (`backend/app/`)
+## Core Registry Domain Models (`backend/app/models/`)
 
-- **`core/`**: Environment-driven configuration via `pydantic-settings`, JSON structured logging, and uniform HTTP/validation/unhandled exception responses.
-- **`database/`**: SQLAlchemy 2.x `DeclarativeBase`, engine factory with `pool_pre_ping`, session dependency (`get_db`), and lightweight connectivity probing (`SELECT 1`).
-- **`models/` & `schemas/`**: Clean separation between ORM persistence models (empty in Phase 1) and Pydantic v2 API contracts.
-- **`services/`**: Application service layer decoupling route handlers from infrastructure probes. Future AI inference adapters and hardware ingestion services will be added here without rewriting API routing or database plumbing.
-- **`api/routes/`**: Versioned `/api/v1` endpoints documented automatically via OpenAPI (`/docs`, `/redoc`, `/openapi.json`).
+All registry entities use UUID primary keys and timezone-aware UTC `created_at` / `updated_at` timestamps:
 
-## Frontend Architecture (`frontend/src/`)
+1. **`Ship` (`ships`)**: Unique `ship_code`, `name`, `project_description`, `status` (`PLANNED`, `ACTIVE`, `COMPLETED`, `ARCHIVED`).
+2. **`WeldingStation` (`welding_stations`)**: Unique `station_code`, `name`, `location`, `is_enabled`, nullable `last_seen_at` (remains `null` until an authentic workstation heartbeat is received; registration never implies physical connectivity).
+3. **`Welder` (`welders`)**: Unique `welder_code`, `name`, `qualification_reference`, `qualification_details`, `is_active`.
+4. **`WeldingMachine` (`welding_machines`)**: Unique `machine_code`, `make`, `model`, `machine_type`, `calibration_certificate`, `calibration_due_at`, `calibration_notes`, `is_active`.
+5. **`WPS` (`wps_specifications`)**: Unique `wps_code`, `revision`, `welding_process`, `base_material`, `filler_material`, `material_notes`, `thickness_min_mm`, `thickness_max_mm`, `is_approved`, `is_active`, and portable JSON `parameter_limits` storing configurable engineering units and `min`/`max` bounds.
+6. **`WeldJoint` (`weld_joints`)**: `joint_code` (unique per `ship_id`), required `ship_id` and `wps_id` foreign keys, optional `station_id`, `welder_id`, `machine_id` foreign keys, `location`, `status`, `notes`, `accepted_by`, and `accepted_at`.
 
-- **Central Office (`/office`)**: Dark industrial layout (`OfficeLayout`) with responsive sidebar navigation across Overview, Welding Stations, Ships & Joints, AI Inspection, Traceability, Reports, and Settings. Displays real backend/DB connectivity from `/api/v1/health/*` and honest zero/empty states everywhere else.
-- **Workstation Console (`/station/demo`)**: High-contrast shop-floor layout (`StationLayout` + `StationConsolePage`) designed for legibility and large touch targets. Clearly marks hardware connection, sensor telemetry, and image AI submission as *Not Yet Implemented*.
+## Joint Lifecycle & Business Rules
 
-## Current Limitations (Phase 1)
+- Every `WeldJoint` belongs to one `Ship` and references an active `WPS`.
+- Assignments to `station_id`, `welder_id`, and `machine_id` are validated against existing, enabled/active records.
+- Newly created joints start in `PLANNED`.
+- Allowed lifecycle states: `PLANNED`, `IN_PROGRESS`, `WELDED`, `AWAITING_INSPECTION`, `ACCEPTED`, `REWORK_REQUIRED`, `REJECTED`.
+- Final `ACCEPTED` transition requires an explicit inspector identifier in `accepted_by` (inspector-controlled decision, never an AI image prediction).
+- Traceability records are preserved via `ARCHIVED` / `is_active=false` / `is_enabled=false` states rather than destructive hard deletes.
 
-1. **No Domain Persistence Yet**: Database tables for workstations, ships, weld joints, sensor samples, and inspections are deferred to Phase 2.
-2. **No Hardware Connectivity**: Arc voltage, current, wire feed speed, and gas flow channels do not read from physical sensors or PLCs.
-3. **No Machine Control**: Start/stop or parameter override controls for welding machines are explicitly excluded.
-4. **No AI Model**: Weld photo selection in `/station/demo` provides a local browser preview only; image upload and defect classification are not implemented.
+## Database Migrations (Alembic)
 
-## Structural Notes & Deviations
+Schema changes are managed strictly via Alembic (`backend/alembic/`) rather than implicit startup `create_all()` calls:
 
-- Added root `.env.example` alongside `docker-compose.yml` so PostgreSQL credentials are never hardcoded inside `docker-compose.yml`.
-- Added `backend/pytest.ini` (`pythonpath = .`) for zero-friction test discovery.
-- Added standard Vite/Tailwind root config files (`package.json`, `tsconfig*.json`, `vite.config.ts`, `tailwind.config.js`, `postcss.config.js`, `index.html`, `src/main.tsx`, `src/index.css`, `src/vite-env.d.ts`) required to compile and bundle the React + TypeScript + Tailwind application.
+- `alembic/env.py` resolves `DATABASE_URL` / `POSTGRES_*` from `app.core.config.Settings` and registers all models via `app.models`.
+- Initial revision `2b1868ed9644` (`initial registry tables`) creates all six core tables, indexes, check constraints, and foreign keys in a portable format tested on both PostgreSQL 16 and SQLite.
+
+## Current Limitations (Task 006 Scope)
+
+1. **No Live Telemetry or Hardware Drivers**: Arc voltage, current, wire feed, and gas flow channels are not connected to physical equipment or simulated streams.
+2. **No Image Upload or AI Model**: Post-weld photograph storage and computer-vision inspection pipelines are deferred to later phases.
+3. **Frontend Shell**: `/office` and `/station/demo` retain honest empty/not-implemented states until UI integration tasks connect them to the new registry endpoints.

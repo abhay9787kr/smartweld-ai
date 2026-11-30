@@ -3,6 +3,7 @@ export type StatusTone =
   | 'degraded'
   | 'disconnected'
   | 'not_implemented'
+  | 'info'
   | 'neutral';
 
 interface StatusBadgeProps {
@@ -16,6 +17,7 @@ const TONE_CLASSES: Record<StatusTone, string> = {
   degraded: 'border-amber-500/50 bg-amber-500/15 text-amber-300',
   disconnected: 'border-rose-500/50 bg-rose-500/15 text-rose-300',
   not_implemented: 'border-amber-400/50 bg-amber-500/10 text-amber-200',
+  info: 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300',
   neutral: 'border-slate-700 bg-slate-800/80 text-slate-300',
 };
 
@@ -24,6 +26,7 @@ const DOT_CLASSES: Record<StatusTone, string> = {
   degraded: 'bg-amber-400',
   disconnected: 'bg-rose-400',
   not_implemented: 'bg-amber-400',
+  info: 'bg-cyan-400',
   neutral: 'bg-slate-400',
 };
 
