@@ -189,6 +189,11 @@ export async function listWps(
   return data;
 }
 
+export async function getWps(wpsId: string): Promise<WPS> {
+  const { data } = await requestJson<WPS>(`/api/v1/wps/${wpsId}`);
+  return data;
+}
+
 export async function createWps(payload: WPSCreate): Promise<WPS> {
   const { data } = await requestJson<WPS>('/api/v1/wps', {
     method: 'POST',
