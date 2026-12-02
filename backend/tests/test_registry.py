@@ -249,6 +249,14 @@ def test_joint_lifecycle_status_validation_and_inspector_acceptance(
         "/api/v1/ships", json={"ship_code": "HULL-LC", "name": "Hull LC"}
     ).json()
     wps = client.post("/api/v1/wps", json=_sample_wps_payload("WPS-LC")).json()
+    station = client.post(
+        "/api/v1/stations",
+        json={"station_code": "STN-LC", "name": "Station LC", "location": "Deck Bay"},
+    ).json()
+    welder = client.post(
+        "/api/v1/welders",
+        json={"welder_code": "WLD-LC", "name": "Welder LC"},
+    ).json()
 
     # Cannot create a joint directly in ACCEPTED state.
     bad_init = client.post(
@@ -269,6 +277,8 @@ def test_joint_lifecycle_status_validation_and_inspector_acceptance(
             "joint_code": "LC-001",
             "ship_id": ship["id"],
             "wps_id": wps["id"],
+            "station_id": station["id"],
+            "welder_id": welder["id"],
             "location": "Deck 2",
         },
     ).json()

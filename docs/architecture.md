@@ -44,9 +44,21 @@ All registry entities use UUID primary keys and timezone-aware UTC `created_at` 
 - Every `WeldJoint` belongs to one `Ship` and references an active `WPS`.
 - Assignments to `station_id`, `welder_id`, and `machine_id` are validated against existing, enabled/active records.
 - Newly created joints start in `PLANNED`.
+- Starting welding (`PLANNED` / `REWORK_REQUIRED` → `IN_PROGRESS`) requires an **ACTIVE** `Ship`, an **active and engineering-approved** `WPS`, a valid enabled `WeldingStation`, and a valid active `Welder`. `WeldingMachine` remains optional unless assigned, in which case it must reference an active machine.
+- If a `PLANNED` joint already specifies a station, welder, or machine, starting welding with a mismatched assignment is rejected (`assignment_mismatch`).
+- Reassigning `station_id`, `welder_id`, `machine_id`, or `wps_id` on an active (`IN_PROGRESS`) or post-weld (`WELDED`, `AWAITING_INSPECTION`) joint is rejected (`active_job_reassignment_forbidden`).
 - Allowed lifecycle states: `PLANNED`, `IN_PROGRESS`, `WELDED`, `AWAITING_INSPECTION`, `ACCEPTED`, `REWORK_REQUIRED`, `REJECTED`.
 - Final `ACCEPTED` transition requires an explicit inspector identifier in `accepted_by` (inspector-controlled decision, never an AI image prediction).
+- Once `ACCEPTED` or `REJECTED`, a joint record is locked (`immutable_joint`) and cannot be modified through ordinary `PATCH` operations.
 - Traceability records are preserved via `ARCHIVED` / `is_active=false` / `is_enabled=false` states rather than destructive hard deletes.
+
+### Welding Machine Rules Requiring Engineering Approval
+
+- `WeldingMachine.is_active` is strictly enforced during joint creation and welding start.
+- `calibration_certificate` and `calibration_due_at` are currently stored as traceability metadata without hard-blocking transitions. Formal QA/engineering policy approval is required to define:
+  1. Whether an expired `calibration_due_at` should hard-block `IN_PROGRESS` or trigger a supervisory warning.
+  2. Any grace period or classification-society tolerance window around `calibration_due_at`.
+  3. Whether `calibration_certificate` is mandatory for all machines or only specific welding processes/WPS categories.
 
 ## Database Migrations (Alembic)
 
